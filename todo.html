@@ -624,7 +624,7 @@
 (function(){
   "use strict";
 
-  var VERSION="1.5.0";
+  var VERSION="1.5.1";
 
   var DEFAULT_CATS=[
     {id:"type_01", name:"学习", color:"#e0674f"},
@@ -1633,10 +1633,26 @@
 
   /* ---------- 高亮 ---------- */
   var highlightMode=false;
+  function catIndex(id){
+    for(var i=0;i<cats.length;i++)if(cats[i].id===id)return i;
+    return cats.length;
+  }
+  function sortHighlight(a,b){
+    var da=dayDiff(a.due),db=dayDiff(b.due);
+    // 有截止日期的排前面，按日期从近到远；没有的排后面
+    if(da!==null&&db===null)return -1;
+    if(da===null&&db!==null)return 1;
+    if(da!==null&&db!==null&&da!==db)return da-db;
+    // 日期相同(或都没有)：按分类管理顺序分组
+    var ca=catIndex(a.cat),cb=catIndex(b.cat);
+    if(ca!==cb)return ca-cb;
+    // 同分类内：按标记高亮时间倒序
+    return (b.highlightedAt||0)-(a.highlightedAt||0);
+  }
   function renderHighlight(){
     el.filters.innerHTML="";
     var hl=tasks.filter(function(t){return t.highlighted;})
-                .sort(function(a,b){return (b.highlightedAt||0)-(a.highlightedAt||0);});
+                .sort(sortHighlight);
     el.list.innerHTML=hl.map(function(t){return row(t,false);}).join("");
     el.count.textContent=hl.length?"· "+hl.length:"";
     el.btnPick.disabled=hl.length===0;
