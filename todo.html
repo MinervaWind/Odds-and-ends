@@ -164,6 +164,7 @@
     font-family:inherit;line-height:1.4;
   }
   .notebtn:active{transform:scale(.94)}
+  .notebtn.hl{color:var(--accent);border-color:var(--accent)}
   .noteview{display:none;margin:10px 0 0 32px;background:var(--sunk);border:1px solid var(--border);
     border-radius:10px;padding:10px 11px;font-size:13.8px;color:var(--text);white-space:pre-wrap;word-break:break-word;line-height:1.65}
   li.open .noteview{display:block}
@@ -336,6 +337,10 @@
   <div id="annivWrap" style="display:none">
     <div class="sec"><span>重要日</span></div>
     <ul id="annivHome" class="anniv-list"></ul>
+  </div>
+
+  <div id="hlBar" style="display:none;margin:14px 0">
+    <button class="btn btn-ghost" id="btnHlClear" style="width:100%">清空高亮</button>
   </div>
 
   <div class="note" id="syncNote"></div>
@@ -619,7 +624,7 @@
 (function(){
   "use strict";
 
-  var VERSION="1.4.1";
+  var VERSION="1.5.0";
 
   var DEFAULT_CATS=[
     {id:"type_01", name:"学习", color:"#e0674f"},
@@ -677,7 +682,8 @@
    "annivUpFields","annivUpSolarWrap","annivUpDate","annivUpLunarWrap","annivUpLY","annivUpLM","annivUpLD","annivCalUp","annivUpHint",
    "annivUpEnded","annivUpEndWrap","annivUpEndDate",
    "annivDownFields","annivDownDate","annivShow","annivDel","annivCancel","annivSave",
-   "btnDisplay","scrimDisplay","dispTitle","dispTheme","dispClose"
+   "btnDisplay","scrimDisplay","dispTitle","dispTheme","dispClose",
+   "hlBar","btnHlClear"
   ].forEach(function(k){el[k]=document.getElementById(k);});
 
   /* ---------- 本地 ---------- */
@@ -1022,28 +1028,6 @@
     return Object.keys(m).map(function(k){return m[k];});
   }
 
-  /* ---------- 重要日：主页渲染 ---------- */
-  function renderAnniv(){
-    var g1=[],g2=[];
-    annivs.forEach(function(a){
-      if(!a.showOnHome)return;
-      var info=annivInfo(a);
-      if(!info)return;
-      if(info.expired)return;
-      if(info.days===null)return;
-      if(a.type==="countup")g2.push({a:a,info:info});
-      else g1.push({a:a,info:info});
-    });
-    if(!g1.length&&!g2.length){el.annivWrap.style.display="none";return;}
-    g1.sort(function(x,y){return x.info.days-y.info.days;});
-    g2.sort(function(x,y){return y.info.days-x.info.days;});
-    el.annivWrap.style.display="";
-    var h="";
-    g1.forEach(function(x){h+=annivCard(x.a,x.info);});
-    if(g1.length&&g2.length)h+='<li class="anniv-sep"></li>';
-    g2.forEach(function(x){h+=annivCard(x.a,x.info);});
-    el.annivHome.innerHTML=h;
-  }
   function annivCard(a,info){
     var c=typeColor(a.type),cls=info.isToday?" today":"",
         muted=info.muted?' style="color:var(--muted)"':'';
@@ -1587,6 +1571,7 @@
                   :(d?'<span class="due '+d.cls+'">'+d.txt+'</span>':''))
       +'</div></div>'
       +(repDoneToday?'<button class="notebtn" data-act="again" title="再记一笔">＋</button>':'')
+      +'<button class="notebtn'+(t.highlighted?" hl":"")+'" data-act="hl" title="'+(t.highlighted?"移出高亮":"加入高亮")+'">'+(t.highlighted?"★":"☆")+'</button>'
       +(hasNote?'<button class="notebtn" data-act="note">'+(expanded.has(t.id)?"收起":"备注")+'</button>':'')
       +'</div>'
       +(hasNote?'<div class="noteview">'+esc(t.note)+'<div class="noteact"><button data-act="copy">复制</button></div></div>':'')
@@ -1594,17 +1579,18 @@
   }
 
   function renderViews(){
-    if(!views.length){el.views.innerHTML="";el.views.style.display="none";return;}
     el.views.style.display="";
-    var h='<button class="chip vw'+(activeView===null?" on":"")+'" data-v="*">全部</button>';
+    var h='<button class="chip vw'+(activeView===null&&!highlightMode?" on":"")+'" data-v="*">全部</button>';
     views.forEach(function(v){
-      h+='<button class="chip vw'+(activeView===v.id?" on":"")+'" data-v="'+esc(v.id)+'">'+esc(v.name)+'</button>';
+      h+='<button class="chip vw'+(!highlightMode&&activeView===v.id?" on":"")+'" data-v="'+esc(v.id)+'">'+esc(v.name)+'</button>';
     });
+    h+='<button class="chip vw'+(highlightMode?" on":"")+'" data-v="#hl">★ 高亮</button>';
     el.views.innerHTML=h+'<button class="chip vw edit" data-v="#edit" title="管理栏目">⋯</button>';
   }
   function render(){
     curDay=today();
     renderViews();
+    if(highlightMode){renderHighlight();return;}
     renderFilters();
     var b=buckets(), all=buckets(new Set());
     var v=b.active.sort(sortT);
@@ -1641,8 +1627,66 @@
       el.doneList.innerHTML=showDone?done.slice(0,80).map(row).join(""):"";
     }else el.doneWrap.style.display="none";
 
-    renderAnniv();
+    el.hlBar.style.display="none";
+    el.annivWrap.style.display="none";
   }
+
+  /* ---------- 高亮 ---------- */
+  var highlightMode=false;
+  function renderHighlight(){
+    el.filters.innerHTML="";
+    var hl=tasks.filter(function(t){return t.highlighted;})
+                .sort(function(a,b){return (b.highlightedAt||0)-(a.highlightedAt||0);});
+    el.list.innerHTML=hl.map(function(t){return row(t,false);}).join("");
+    el.count.textContent=hl.length?"· "+hl.length:"";
+    el.btnPick.disabled=hl.length===0;
+    el.todayWrap.style.display="none";
+    el.offWrap.style.display="none";
+    el.doneWrap.style.display="none";
+    if(!hl.length){
+      el.empty.style.display="";
+      el.empty.innerHTML="还没有高亮的待办。<br>在任意一条待办上点 ☆ 加进来。";
+    }else el.empty.style.display="none";
+    el.hlBar.style.display=hl.length?"":"none";
+    renderAnnivHighlight();
+  }
+  function renderAnnivHighlight(){
+    var g1=[],g2=[];
+    annivs.forEach(function(a){
+      if(!a.showOnHome)return;
+      var info=annivInfo(a);
+      if(!info||info.expired||info.days===null)return;
+      if(a.type==="countup")g2.push({a:a,info:info}); else g1.push({a:a,info:info});
+    });
+    if(!g1.length&&!g2.length){el.annivWrap.style.display="none";return;}
+    g1.sort(function(x,y){return x.info.days-y.info.days;});
+    g2.sort(function(x,y){return y.info.days-x.info.days;});
+    el.annivWrap.style.display="";
+    var h="";
+    g1.forEach(function(x){h+=annivCard(x.a,x.info);});
+    if(g1.length&&g2.length)h+='<li class="anniv-sep"></li>';
+    g2.forEach(function(x){h+=annivCard(x.a,x.info);});
+    el.annivHome.innerHTML=h;
+  }
+  function toggleHighlight(id){
+    var t=byId(id); if(!t)return;
+    t.highlighted=!t.highlighted;
+    t.highlightedAt=t.highlighted?Date.now():0;
+    pushTask(t); render();
+  }
+  function clearAllHighlight(){
+    tasks.forEach(function(t){ if(t.highlighted){t.highlighted=false;t.highlightedAt=0;t.updated=Date.now();} });
+    touched(); render();
+  }
+  el.btnHlClear.addEventListener("click",function(){
+    if(el.btnHlClear.dataset.arm!=="1"){
+      el.btnHlClear.dataset.arm="1"; el.btnHlClear.textContent="确认清空高亮";
+      setTimeout(function(){if(el.btnHlClear.isConnected){el.btnHlClear.dataset.arm="";el.btnHlClear.textContent="清空高亮";}},4000);
+      return;
+    }
+    el.btnHlClear.dataset.arm=""; el.btnHlClear.textContent="清空高亮";
+    clearAllHighlight();
+  });
 
   var curDay=today();
   function checkDay(){if(today()!==curDay)render();}
@@ -1660,7 +1704,8 @@
   function addTask(text){
     text=(text||"").trim(); if(!text)return;
     var cat=defaultCat();
-    var t={id:uid(),text:text,cat:cat,due:"",note:"",repeat:"",days:[],log:[],done:false,doneAt:0,created:Date.now()};
+    var t={id:uid(),text:text,cat:cat,due:"",note:"",repeat:"",days:[],log:[],done:false,doneAt:0,
+           highlighted:false,highlightedAt:0,created:Date.now()};
     tasks.push(t); pushTask(t); render();
   }
   function mark(id,n){
@@ -2041,6 +2086,8 @@
     var b=e.target.closest("[data-v]"); if(!b)return;
     var v=b.getAttribute("data-v");
     if(v==="#edit"){openViews();return;}
+    if(v==="#hl"){highlightMode=true; render(); return;}
+    highlightMode=false;
     activeView = v==="*" ? null : v;
     lsSet(K.view,activeView);
     filter.clear(); lsSet(K.filter,[]);
@@ -2050,6 +2097,12 @@
   /* ---------- pick ---------- */
   var scope=null, picked=null;
   function renderScope(){
+    if(highlightMode){
+      el.pickScope.innerHTML='';
+      el.pickScope.style.display='none';
+      return;
+    }
+    el.pickScope.style.display='';
     var act=buckets(new Set()).active;
     var h='<button class="chip'+(scope===null?" on":"")+'" data-s="*">全部<span class="n">'+act.length+'</span></button>';
     visibleCats().forEach(function(c){
@@ -2062,6 +2115,7 @@
     el.pickScope.innerHTML=h;
   }
   function pool(){
+    if(highlightMode)return tasks.filter(function(t){return t.highlighted;});
     return buckets(new Set()).active.filter(function(t){return scope===null||t.cat===scope;});
   }
   function roll(){
@@ -2086,7 +2140,7 @@
     el.pickAgain.disabled=p.length<2; el.pickDone.disabled=false;
   }
   el.btnPick.addEventListener("click",function(){
-    scope = filter.size===1 ? Array.from(filter)[0] : null;
+    scope = (!highlightMode&&filter.size===1) ? Array.from(filter)[0] : null;
     picked=null; renderScope(); roll(); sheetOpen(el.scrimPick);
   });
   el.pickScope.addEventListener("click",function(e){
@@ -2324,6 +2378,7 @@
     if(act==="toggle")toggle(id);
     else if(act==="undo")undoToday(id);
     else if(act==="again"){ var tt=byId(id); if(tt&&tt.tally)openTally(id); else mark(id); }
+    else if(act==="hl")toggleHighlight(id);
     else if(act==="note"){ expanded.has(id)?expanded.delete(id):expanded.add(id); render(); }
     else if(act==="copy"){
       var t=byId(id); if(!t)return;
