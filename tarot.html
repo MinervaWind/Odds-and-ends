@@ -9,40 +9,55 @@
     font-family: 'system-serif';
     src: local('Songti SC'), local('SimSun'), local('Noto Serif SC');
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    background: #14161f;
-    color: #ece6d6;
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    min-height: 100vh;
+  :root {
+    --bg: #14161f;
+    --panel: #1c1f2b;
+    --line: #2c3040;
+    --line-2: #34394a;
+    --text: #ece6d6;
+    --muted: #8a8f9e;
+    --dim: #6b7080;
+    --gold: #a3854f;
+    --gold-soft: #d9c9a3;
+    --danger: #c46a4a;
   }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  [hidden] { display: none !important; }
+
+  html, body { min-height: 100vh; }
   body {
+    background-color: var(--bg);
+    background-image: radial-gradient(circle at 50% 0%, #1b1e2b 0%, #14161f 60%);
+    background-repeat: no-repeat;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
     display: flex;
     justify-content: center;
     padding: 32px 16px 80px;
+    -webkit-font-smoothing: antialiased;
   }
   .wrap { width: 100%; max-width: 520px; }
 
   h1 {
-    font-family: system-serif, "Songti SC", serif;
+    font-family: 'system-serif', "Songti SC", serif;
     font-size: 26px;
     font-weight: 400;
     letter-spacing: 2px;
     text-align: center;
-    color: #d9c9a3;
+    color: var(--gold-soft);
     margin-bottom: 4px;
   }
   .sub {
     text-align: center;
     font-size: 12px;
-    color: #6b7080;
+    color: var(--dim);
     margin-bottom: 28px;
     letter-spacing: 1px;
   }
 
   .panel {
-    background: #1c1f2b;
-    border: 1px solid #2c3040;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 14px;
     padding: 20px;
     margin-bottom: 16px;
@@ -51,53 +66,86 @@
   label {
     display: block;
     font-size: 12px;
-    color: #8a8f9e;
+    color: var(--muted);
     margin-bottom: 8px;
     letter-spacing: 0.5px;
   }
 
   select, textarea {
     width: 100%;
-    background: #14161f;
-    border: 1px solid #34394a;
+    background: var(--bg);
+    border: 1px solid var(--line-2);
     border-radius: 8px;
-    color: #ece6d6;
+    color: var(--text);
     font-size: 14px;
     padding: 10px 12px;
     font-family: inherit;
+    transition: border-color .15s ease;
   }
-  select:focus, textarea:focus {
-    outline: none;
-    border-color: #a3854f;
-  }
+  select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+  option { background: var(--panel); color: var(--text); }
   textarea { resize: vertical; line-height: 1.6; }
 
+  .hint { font-size: 11px; color: #5b6070; margin-top: 6px; letter-spacing: .5px; }
+  .hint.warn { color: var(--danger); }
+
+  .switch {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 16px 0 0;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: .5px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .switch input {
+    width: 16px; height: 16px;
+    accent-color: var(--gold);
+    cursor: pointer;
+  }
+
   .row { display: flex; gap: 10px; margin-top: 16px; }
+
   button {
     flex: 1;
     background: transparent;
-    border: 1px solid #a3854f;
-    color: #d9c9a3;
+    border: 1px solid var(--gold);
+    color: var(--gold-soft);
     font-size: 14px;
     padding: 12px;
     border-radius: 8px;
     cursor: pointer;
     font-family: inherit;
     letter-spacing: 1px;
-    transition: background 0.15s ease;
+    transition: background .15s ease, transform .1s ease, opacity .15s ease;
   }
-  button:hover { background: rgba(163,133,79,0.12); }
+  button:hover { background: rgba(163, 133, 79, 0.12); }
   button:active { transform: scale(0.98); }
-  button.primary { background: #a3854f; color: #14161f; border-color: #a3854f; }
+  button.primary { background: var(--gold); color: var(--bg); border-color: var(--gold); }
   button.primary:hover { background: #b89860; }
-  button:disabled { opacity: 0.35; cursor: not-allowed; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button:disabled:hover { background: var(--gold); }
 
   .status {
     text-align: center;
     font-size: 12px;
-    color: #6b7080;
+    color: var(--dim);
     margin: 14px 0 4px;
     letter-spacing: 1px;
+    min-height: 16px;
+  }
+
+  .error-msg {
+    margin-top: 12px;
+    padding: 8px 12px;
+    text-align: center;
+    font-size: 12px;
+    color: #e0917a;
+    background: rgba(196, 106, 74, 0.1);
+    border: 1px solid rgba(196, 106, 74, 0.35);
+    border-radius: 8px;
   }
 
   .cards { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
@@ -106,18 +154,22 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    background: #1c1f2b;
-    border: 1px solid #2c3040;
+    background: var(--panel);
+    border: 1px solid var(--line);
     border-radius: 12px;
     padding: 12px 14px;
-    animation: fadeIn 0.4s ease;
+    animation: fadeIn .35s ease both;
+    transition: border-color .2s ease;
   }
+  .card-row:hover { border-color: #3a4054; }
+
   @keyframes fadeIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
   }
 
   .icon-box {
+    position: relative;
     width: 52px;
     min-width: 52px;
     height: 68px;
@@ -126,20 +178,39 @@
     align-items: center;
     justify-content: center;
     border: 1px solid;
+    font-family: 'system-serif', "Songti SC", serif;
     font-size: 22px;
   }
-  .icon-box.reversed { transform: rotate(180deg); }
+  .icon-box.reversed { border-style: dashed; opacity: .9; }
+  .icon-box.reversed::after {
+    content: '逆';
+    position: absolute;
+    top: -7px;
+    right: -7px;
+    background: var(--danger);
+    color: var(--bg);
+    font-family: -apple-system, sans-serif;
+    font-size: 10px;
+    line-height: 1;
+    padding: 3px 4px;
+    border-radius: 6px;
+  }
 
   .suit-major { background: rgba(163,133,79,0.12); border-color: #a3854f; color: #d9c9a3; }
-  .suit-wand { background: rgba(196,106,74,0.12); border-color: #c46a4a; color: #d99479; }
-  .suit-cup { background: rgba(90,130,168,0.12); border-color: #5a82a8; color: #8fb0d1; }
+  .suit-wand  { background: rgba(196,106,74,0.12); border-color: #c46a4a; color: #d99479; }
+  .suit-cup   { background: rgba(90,130,168,0.12); border-color: #5a82a8; color: #8fb0d1; }
   .suit-sword { background: rgba(140,140,150,0.12); border-color: #8c8c96; color: #b5b5bd; }
-  .suit-coin { background: rgba(180,150,70,0.12); border-color: #b49646; color: #d4bb70; }
+  .suit-coin  { background: rgba(180,150,70,0.12); border-color: #b49646; color: #d4bb70; }
 
-  .text-wrap { flex: 1; }
-  .position { font-size: 12px; color: #8a8f9e; margin-bottom: 3px; letter-spacing: 0.5px; }
-  .cardname { font-family: system-serif, "Songti SC", serif; font-size: 16px; color: #ece6d6; }
-  .orientation { font-size: 12px; color: #a3854f; margin-left: 6px; }
+  .text-wrap { flex: 1; min-width: 0; }
+  .position { font-size: 12px; color: var(--muted); margin-bottom: 3px; letter-spacing: 0.5px; }
+  .cardname {
+    font-family: 'system-serif', "Songti SC", serif;
+    font-size: 16px;
+    color: var(--text);
+  }
+  .orientation { font-size: 12px; color: var(--gold); margin-left: 6px; }
+  .orientation.is-reversed { color: var(--danger); }
 
   .footer-hint {
     text-align: center;
@@ -149,13 +220,21 @@
     line-height: 1.8;
   }
 
-  ::selection { background: #a3854f; color: #14161f; }
+  ::selection { background: var(--gold); color: var(--bg); }
+  :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <h1>塔 罗 抽 牌</h1>
-  <div class="sub">TAROT · 真随机洗牌 · 78 张全牌</div>
+  <div class="sub">TAROT · 78 张全牌 · 加密级随机</div>
 
   <div class="panel">
     <label for="spreadSelect">选择牌阵</label>
@@ -168,20 +247,32 @@
       <option value="custom">完全自定义</option>
     </select>
 
-    <div id="customArea" style="display:none; margin-top:14px;">
+    <div id="customArea" hidden style="margin-top:14px;">
       <label for="customPositions">自定义位置（每行一个，2–10 个）</label>
       <textarea id="customPositions" rows="4" placeholder="我的状态&#10;对方的状态&#10;关系走向"></textarea>
+      <div class="hint" id="customHint">已填写 0 个位置</div>
     </div>
+
+    <label class="switch">
+      <input type="checkbox" id="reversedToggle" checked>
+      <span>启用逆位</span>
+    </label>
 
     <div class="row">
-      <button id="shuffleBtn">重新洗牌</button>
-      <button id="drawBtn" class="primary">按牌阵抽牌</button>
+      <button id="shuffleBtn" type="button">重新洗牌</button>
+      <button id="drawBtn" class="primary" type="button">按牌阵抽牌</button>
     </div>
+
+    <div class="row" id="extraRow" hidden>
+      <button id="copyBtn" type="button">复制结果</button>
+    </div>
+
+    <div class="error-msg" id="errorMsg" role="alert" hidden></div>
   </div>
 
-  <div class="status" id="deckStatus">牌堆：78 张</div>
+  <div class="status" id="statusMsg" role="status" aria-live="polite">牌堆剩余 78 张</div>
 
-  <div class="cards" id="cardArea"></div>
+  <div class="cards" id="cardArea" role="list" aria-live="polite"></div>
 
   <div class="footer-hint">
     使用 crypto.getRandomValues 生成的加密级随机数<br>
@@ -190,128 +281,343 @@
 </div>
 
 <script>
-const majorArcana = ['愚人','魔术师','女祭司','皇后','皇帝','教皇','恋人','战车','力量','隐士','命运之轮','正义','倒吊人','死神','节制','恶魔','塔','星星','月亮','太阳','审判','世界'];
-const suits = [
-  { name: '权杖', symbol: '🜂', cls: 'suit-wand' },
-  { name: '圣杯', symbol: '🜄', cls: 'suit-cup' },
-  { name: '宝剑', symbol: '🜁', cls: 'suit-sword' },
-  { name: '星币', symbol: '🜃', cls: 'suit-coin' }
-];
-const nums = ['Ace','2','3','4','5','6','7','8','9','10','侍从','骑士','王后','国王'];
+(function () {
+  'use strict';
 
-const spreadPresets = {
-  single: ['当下指引'],
-  three: ['过去','现在','未来'],
-  five: ['维度一','维度二','维度三','维度四','维度五'],
-  relationship: ['你的感受','你在关系中的角色','对方的感受','对方在关系中的角色','关系的挑战','关系的潜力','建议'],
-  celtic: ['现状','阻碍','潜意识','显意识','过去','未来','你的态度','外部影响','希望或恐惧','最终结果']
-};
+  /* ============================================================
+     1. 随机数：拒绝采样，消除取模偏差
+     ============================================================ */
+  const U32_RANGE = 4294967296;
+  const randBuf = new Uint32Array(1);
+  const hasCrypto = !!(window.crypto && window.crypto.getRandomValues);
 
-function buildDeck(){
-  const deck = [];
-  majorArcana.forEach(c => deck.push({ name: c, symbol: '✦', cls: 'suit-major' }));
-  suits.forEach(s => nums.forEach(n => deck.push({ name: s.name + ' ' + n, symbol: s.symbol, cls: s.cls })));
-  return deck;
-}
-
-function secureShuffle(arr){
-  const a = arr.slice();
-  for(let i = a.length - 1; i > 0; i--){
-    const buf = new Uint32Array(1);
-    crypto.getRandomValues(buf);
-    const j = buf[0] % (i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-let deck = secureShuffle(buildDeck());
-
-const cardArea = document.getElementById('cardArea');
-const deckStatus = document.getElementById('deckStatus');
-const spreadSelect = document.getElementById('spreadSelect');
-const customArea = document.getElementById('customArea');
-const customPositions = document.getElementById('customPositions');
-const shuffleBtn = document.getElementById('shuffleBtn');
-const drawBtn = document.getElementById('drawBtn');
-
-spreadSelect.addEventListener('change', () => {
-  customArea.style.display = spreadSelect.value === 'custom' ? 'block' : 'none';
-});
-
-function updateStatus(){
-  deckStatus.textContent = '牌堆：' + deck.length + ' 张';
-}
-
-function getPositions(){
-  if(spreadSelect.value === 'custom'){
-    const lines = customPositions.value.split('\n').map(s => s.trim()).filter(Boolean);
-    if(lines.length < 2) return null;
-    return lines.slice(0, 10);
-  }
-  return spreadPresets[spreadSelect.value];
-}
-
-function makeCardRow(position, card, orientation){
-  const row = document.createElement('div');
-  row.className = 'card-row';
-
-  const iconBox = document.createElement('div');
-  iconBox.className = 'icon-box ' + card.cls + (orientation === '逆位' ? ' reversed' : '');
-  iconBox.textContent = card.symbol;
-
-  const textWrap = document.createElement('div');
-  textWrap.className = 'text-wrap';
-
-  const posEl = document.createElement('div');
-  posEl.className = 'position';
-  posEl.textContent = position;
-
-  const nameEl = document.createElement('div');
-  nameEl.className = 'cardname';
-  nameEl.textContent = card.name;
-  const oriEl = document.createElement('span');
-  oriEl.className = 'orientation';
-  oriEl.textContent = orientation;
-  nameEl.appendChild(oriEl);
-
-  textWrap.appendChild(posEl);
-  textWrap.appendChild(nameEl);
-  row.appendChild(iconBox);
-  row.appendChild(textWrap);
-  return row;
-}
-
-shuffleBtn.addEventListener('click', () => {
-  deck = secureShuffle(buildDeck());
-  cardArea.innerHTML = '';
-  updateStatus();
-});
-
-drawBtn.addEventListener('click', () => {
-  const positions = getPositions();
-  if(!positions){
-    customPositions.style.borderColor = '#c46a4a';
-    return;
-  }
-  customPositions.style.borderColor = '#34394a';
-
-  if(deck.length < positions.length){
-    deck = secureShuffle(buildDeck());
+  function randomUint32() {
+    if (hasCrypto) {
+      window.crypto.getRandomValues(randBuf);
+      return randBuf[0];
+    }
+    return Math.floor(Math.random() * U32_RANGE); // 极端环境下的降级
   }
 
-  cardArea.innerHTML = '';
-  positions.forEach(pos => {
-    const card = deck.shift();
-    const buf = new Uint32Array(1);
-    crypto.getRandomValues(buf);
-    const orientation = (buf[0] % 2 === 0) ? '正位' : '逆位';
-    cardArea.appendChild(makeCardRow(pos, card, orientation));
+  /** 返回 [0, n) 内的均匀随机整数 */
+  function randomInt(n) {
+    if (n <= 1) return 0;
+    const limit = U32_RANGE - (U32_RANGE % n);
+    let x;
+    do { x = randomUint32(); } while (x >= limit);
+    return x % n;
+  }
+
+  /** Fisher–Yates 洗牌，返回新数组 */
+  function secureShuffle(list) {
+    const a = list.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      const tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  /* ============================================================
+     2. 牌组
+     ============================================================ */
+  const ROMAN = ['0', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX',
+                 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII',
+                 'XIX', 'XX', 'XXI'];
+  const MAJOR = ['愚人', '魔术师', '女祭司', '皇后', '皇帝', '教皇', '恋人', '战车',
+                 '力量', '隐士', '命运之轮', '正义', '倒吊人', '死神', '节制', '恶魔',
+                 '塔', '星星', '月亮', '太阳', '审判', '世界'];
+  const SUITS = [
+    { name: '权杖', glyph: '杖', cls: 'suit-wand' },
+    { name: '圣杯', glyph: '杯', cls: 'suit-cup' },
+    { name: '宝剑', glyph: '剑', cls: 'suit-sword' },
+    { name: '星币', glyph: '币', cls: 'suit-coin' }
+  ];
+  const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', '侍从', '骑士', '王后', '国王'];
+
+  function buildDeck() {
+    const deck = [];
+    MAJOR.forEach(function (name, i) {
+      deck.push({ label: ROMAN[i] + ' · ' + name, glyph: '✦', cls: 'suit-major' });
+    });
+    SUITS.forEach(function (suit) {
+      RANKS.forEach(function (rank) {
+        deck.push({ label: suit.name + ' ' + rank, glyph: suit.glyph, cls: suit.cls });
+      });
+    });
+    return deck;
+  }
+
+  /* ============================================================
+     3. 牌阵预设
+     ============================================================ */
+  const PRESETS = {
+    single: ['当下指引'],
+    three: ['过去', '现在', '未来'],
+    five: ['现状', '关键因素', '建议', '发展趋势', '潜在影响'],
+    relationship: ['你的感受', '你在关系中的角色', '对方的感受', '对方在关系中的角色',
+                   '关系的挑战', '关系的潜力', '建议'],
+    celtic: ['现状', '阻碍', '潜意识', '显意识', '过去', '未来',
+             '你的态度', '外部影响', '希望或恐惧', '最终结果']
+  };
+  const MIN_CUSTOM = 2;
+  const MAX_CUSTOM = 10;
+
+  /* ============================================================
+     4. DOM 引用
+     ============================================================ */
+  const $ = function (id) { return document.getElementById(id); };
+
+  const spreadSelect  = $('spreadSelect');
+  const customArea    = $('customArea');
+  const customInput   = $('customPositions');
+  const customHint    = $('customHint');
+  const reversedTgl   = $('reversedToggle');
+  const shuffleBtn    = $('shuffleBtn');
+  const drawBtn       = $('drawBtn');
+  const copyBtn       = $('copyBtn');
+  const extraRow      = $('extraRow');
+  const cardArea      = $('cardArea');
+  const statusMsg     = $('statusMsg');
+  const errorMsg      = $('errorMsg');
+
+  /* ============================================================
+     5. 状态
+     ============================================================ */
+  const state = {
+    deck: secureShuffle(buildDeck()),
+    results: [],
+    busy: false
+  };
+
+  /* ============================================================
+     6. 状态提示
+     ============================================================ */
+  let statusTimer = null;
+  let errorTimer = null;
+
+  function updateStatus() {
+    clearTimeout(statusTimer);
+    statusMsg.textContent = '牌堆剩余 ' + state.deck.length + ' 张';
+  }
+
+  function setStatus(text) {
+    clearTimeout(statusTimer);
+    statusMsg.textContent = text;
+    statusTimer = setTimeout(updateStatus, 2200);
+  }
+
+  function showError(text) {
+    errorMsg.textContent = text;
+    errorMsg.hidden = false;
+    clearTimeout(errorTimer);
+    errorTimer = setTimeout(function () { errorMsg.hidden = true; }, 3200);
+  }
+
+  function hideError() {
+    errorMsg.hidden = true;
+    clearTimeout(errorTimer);
+  }
+
+  /* ============================================================
+     7. 牌阵位置解析
+     ============================================================ */
+  function rawCustomLines() {
+    return customInput.value.split('\n').map(function (s) {
+      return s.trim();
+    }).filter(Boolean);
+  }
+
+  function getPositions() {
+    if (spreadSelect.value === 'custom') {
+      const lines = rawCustomLines();
+      if (lines.length < MIN_CUSTOM) return null;
+      return lines.slice(0, MAX_CUSTOM);
+    }
+    return PRESETS[spreadSelect.value] || null;
+  }
+
+  function updateCustomHint() {
+    const n = rawCustomLines().length;
+    const invalid = n < MIN_CUSTOM || n > MAX_CUSTOM;
+    customHint.textContent = '已填写 ' + n + ' 个位置'
+      + (invalid ? '（需要 ' + MIN_CUSTOM + '–' + MAX_CUSTOM + ' 个）' : '');
+    customHint.classList.toggle('warn', invalid);
+  }
+
+  /* ============================================================
+     8. 渲染
+     ============================================================ */
+  function makeCardRow(item, index) {
+    const position = item.position;
+    const card = item.card;
+    const reversed = item.reversed;
+
+    const row = document.createElement('div');
+    row.className = 'card-row';
+    row.setAttribute('role', 'listitem');
+    row.setAttribute('aria-label', position + '：' + card.label + '，' + (reversed ? '逆位' : '正位'));
+    row.style.animationDelay = (index * 70) + 'ms';
+
+    const icon = document.createElement('div');
+    icon.className = 'icon-box ' + card.cls + (reversed ? ' reversed' : '');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.textContent = card.glyph;
+
+    const textWrap = document.createElement('div');
+    textWrap.className = 'text-wrap';
+
+    const posEl = document.createElement('div');
+    posEl.className = 'position';
+    posEl.textContent = position;
+
+    const nameEl = document.createElement('div');
+    nameEl.className = 'cardname';
+    nameEl.textContent = card.label;
+
+    const oriEl = document.createElement('span');
+    oriEl.className = 'orientation' + (reversed ? ' is-reversed' : '');
+    oriEl.textContent = reversed ? '逆位' : '正位';
+
+    nameEl.appendChild(oriEl);
+    textWrap.appendChild(posEl);
+    textWrap.appendChild(nameEl);
+    row.appendChild(icon);
+    row.appendChild(textWrap);
+    return row;
+  }
+
+  function render() {
+    cardArea.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    state.results.forEach(function (item, i) {
+      frag.appendChild(makeCardRow(item, i));
+    });
+    cardArea.appendChild(frag);
+  }
+
+  /* ============================================================
+     9. 动作
+     ============================================================ */
+  function reshuffle(manual) {
+    state.deck = secureShuffle(buildDeck());
+    state.results = [];
+    cardArea.innerHTML = '';
+    extraRow.hidden = true;
+    hideError();
+    updateStatus();
+    if (manual) setStatus('已重新洗牌，牌堆重置为 78 张');
+  }
+
+  function draw() {
+    if (state.busy) return;
+
+    const positions = getPositions();
+    if (!positions) {
+      showError('自定义牌阵需要 ' + MIN_CUSTOM + '–' + MAX_CUSTOM + ' 个位置，请每行填写一个');
+      spreadSelect.value = 'custom';
+      customArea.hidden = false;
+      customInput.focus();
+      return;
+    }
+    hideError();
+
+    state.busy = true;
+    drawBtn.disabled = true;
+
+    // 牌不够时自动重新洗牌
+    let reshuffled = false;
+    if (state.deck.length < positions.length) {
+      state.deck = secureShuffle(buildDeck());
+      reshuffled = true;
+    }
+
+    const allowReversed = reversedTgl.checked;
+
+    state.results = positions.map(function (position) {
+      const card = state.deck.pop();          // O(1)，比 shift 更合适
+      const reversed = allowReversed && randomInt(2) === 1;
+      return { position: position, card: card, reversed: reversed };
+    });
+
+    render();
+    updateStatus();
+    if (reshuffled) setStatus('牌堆数量不足，已自动重新洗牌');
+
+    extraRow.hidden = false;
+    state.busy = false;
+    drawBtn.disabled = false;
+  }
+
+  /* ---------- 复制结果 ---------- */
+  function resultsToText() {
+    const opt = spreadSelect.options[spreadSelect.selectedIndex];
+    const lines = ['【塔罗抽牌 · ' + opt.textContent + '】'];
+    state.results.forEach(function (r) {
+      lines.push(r.position + '：' + r.card.label + '（' + (r.reversed ? '逆位' : '正位') + '）');
+    });
+    return lines.join('\n');
+  }
+
+  function fallbackCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function copyResults() {
+    if (!state.results.length) return;
+    const text = resultsToText();
+
+    const done = function (ok) {
+      copyBtn.textContent = ok ? '已复制 ✓' : '复制失败';
+      setTimeout(function () { copyBtn.textContent = '复制结果'; }, 1600);
+    };
+
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text)
+        .then(function () { done(true); })
+        .catch(function () { done(fallbackCopy(text)); });
+    } else {
+      done(fallbackCopy(text));
+    }
+  }
+
+  /* ============================================================
+     10. 事件绑定
+     ============================================================ */
+  spreadSelect.addEventListener('change', function () {
+    const isCustom = spreadSelect.value === 'custom';
+    customArea.hidden = !isCustom;
+    hideError();
+    if (isCustom) {
+      updateCustomHint();
+      customInput.focus();
+    }
   });
-  updateStatus();
-});
 
-updateStatus();
+  customInput.addEventListener('input', updateCustomHint);
+
+  shuffleBtn.addEventListener('click', function () { reshuffle(true); });
+  drawBtn.addEventListener('click', draw);
+  copyBtn.addEventListener('click', copyResults);
+
+  /* ============================================================
+     11. 初始化
+     ============================================================ */
+  updateStatus();
+  updateCustomHint();
+})();
 </script>
 </body>
 </html>
