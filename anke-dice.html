@@ -7,6 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+/* 首屏先套用已保存的主题，避免刷新时闪一下 */
+(function(){ try{ var t=localStorage.getItem("anke-dice-theme"); if(t==="light"||t==="dark") document.documentElement.setAttribute("data-theme",t); }catch(e){} })();
+</script>
 <style>
 /* 布局：左侧操作台 + 右侧只增不改的骰点日志；窄屏堆叠为单列 */
 :root{
@@ -32,6 +36,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{
   margin:0; padding:20px 16px 40px; background:var(--bg); color:var(--ink);
   font-family:var(--sans); font-size:15px; line-height:1.6;
@@ -40,7 +45,7 @@ body{
 .wrap{max-width:1060px; margin:0 auto; display:flex; flex-direction:column; gap:16px}
 h1{font-family:var(--mono); font-size:19px; font-weight:600; letter-spacing:.01em; margin:0; text-wrap:balance}
 .sub{color:var(--muted); font-size:13px; margin:2px 0 0}
-header .row{display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap}
+header .row{display:flex; align-items:center; justify-content:space-between; gap:12px}
 .card{background:var(--surface); border:1px solid var(--line); border-radius:10px}
 .pad{padding:14px 16px}
 
@@ -169,9 +174,34 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
 .log-foot{padding:10px 14px; border-top:1px solid var(--line); display:flex; gap:8px; flex-wrap:wrap; align-items:center}
 .ok-flash{color:var(--ok); font-size:12.5px; font-family:var(--mono)}
 .foot{display:flex; flex-direction:column; gap:10px; align-items:flex-start}
-.foot > button{color:var(--muted); border-color:transparent; background:transparent}
-.foot > button:hover{color:var(--accent); border-color:var(--line)}
+.foot-row > button{color:var(--muted); border-color:transparent; background:transparent}
+.foot-row > button:hover{color:var(--accent); border-color:var(--line)}
 .foot .card{width:100%}
+.foot-row{display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; flex-wrap:wrap}
+.ver{font-family:var(--mono); font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums}
+
+/* 随机源：种子相关输入默认收起 */
+.seedgrp{display:flex; flex-wrap:wrap; gap:12px 16px; align-items:flex-end; flex:1 1 360px}
+.seedgrp[hidden]{display:none}
+.seedhelp{font-size:12.5px; color:var(--muted); line-height:1.55}
+.seedhelp summary{cursor:pointer; font-family:var(--mono); font-size:12.5px; padding:2px 0}
+.seedhelp summary:hover{color:var(--accent)}
+.seedhelp p{margin:8px 0 0}
+.seedhelp b{color:var(--ink); font-weight:500}
+
+/* 对抗检定 */
+.vs-grid{display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:12px; align-items:stretch}
+.vs-side{display:flex; flex-direction:column; gap:8px; padding:12px; border:1px solid var(--line); border-radius:8px; min-width:0}
+.vs-side .row2{display:grid; grid-template-columns:minmax(0,1fr) 86px; gap:8px}
+.vs-mid{align-self:center; font-family:var(--mono); font-size:13px; color:var(--muted); letter-spacing:.08em}
+@media (max-width:620px){
+  .vs-grid{grid-template-columns:minmax(0,1fr)}
+  .vs-mid{justify-self:center}
+}
+.vs-line{font-family:var(--mono); font-size:13px; color:var(--ink); word-break:break-all}
+.vs-line .tag{color:var(--muted)}
+.vs-line.win{font-weight:600}
+.pushrow{display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px}
 .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -181,12 +211,10 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
 
 <header>
   <div class="row">
-    <div>
-      <h1>安科骰点台</h1>
-      <p class="sub">基于HTML语言的简易骰点工具，可离线运行，数据完全保存在本地，请注意自行留档。</p>
-    </div>
-    <button class="ghost" id="theme" type="button">切换主题</button>
+    <h1>安科骰点台</h1>
+    <button class="ghost" id="theme" type="button">主题 · 自动</button>
   </div>
+  <p class="sub">基于HTML语言的简易骰点工具，可离线运行，数据完全保存在本地，请注意自行留档。</p>
 </header>
 
 <section class="card pad">
@@ -198,19 +226,19 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
         <button type="button" id="src-seed" aria-pressed="false">种子</button>
       </div>
     </div>
-    <div class="field" style="flex:1 1 220px">
-      <label for="seed">种子（公开信息，例如楼层号）</label>
-      <input type="text" id="seed" value="327楼" autocomplete="off" disabled>
+    <div class="seedgrp" id="seedgrp" hidden>
+      <div class="field" style="flex:1 1 220px">
+        <label for="seed">种子（公开信息，例如楼层号）</label>
+        <input type="text" id="seed" value="327楼" autocomplete="off">
+      </div>
+      <div class="field" style="flex:0 0 110px">
+        <label for="idx">序号</label>
+        <input type="number" id="idx" value="1" min="0" step="1">
+      </div>
+      <button class="ghost" type="button" id="idx-reset">复位</button>
     </div>
-    <div class="field" style="flex:0 0 110px">
-      <label for="idx">序号</label>
-      <input type="number" id="idx" value="1" min="0" step="1" disabled>
-    </div>
-    <button class="ghost" type="button" id="idx-reset">复位</button>
   </div>
-  <p class="note" id="srcnote">
-    <b>真随机</b>：用浏览器的加密随机数，不可复现，适合自己跑团或试手。
-  </p>
+  <p class="note" id="srcnote" hidden></p>
 </section>
 
 <div class="grid">
@@ -219,6 +247,7 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
     <div class="tabs" role="tablist">
       <button type="button" role="tab" id="tab-free" aria-selected="true" aria-controls="p-free">自由骰</button>
       <button type="button" role="tab" id="tab-check" aria-selected="false" aria-controls="p-check">判定</button>
+      <button type="button" role="tab" id="tab-vs" aria-selected="false" aria-controls="p-vs">对抗</button>
       <button type="button" role="tab" id="tab-char" aria-selected="false" aria-controls="p-char">角色</button>
       <button type="button" role="tab" id="tab-table" aria-selected="false" aria-controls="p-table">随机表</button>
     </div>
@@ -232,22 +261,19 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
         <button class="go" type="button" id="roll-free">投掷</button>
       </div>
       <div class="quick">
-        <span class="hint" style="align-self:center">填入：</span>
-        <button class="ghost" type="button" data-expr="d100">d100</button>
-        <button class="ghost" type="button" data-expr="d20">d20</button>
-        <button class="ghost" type="button" data-expr="d6">d6</button>
-        <button class="ghost" type="button" data-expr="2d6">2d6</button>
-        <button class="ghost" type="button" data-expr="3d6+2">3d6+2</button>
-        <button class="ghost" type="button" data-expr="4d6kh3">4d6kh3</button>
-        <button class="ghost" type="button" data-expr="5#d100">5#d100</button>
+        <span class="hint" style="align-self:center">常用骰：</span>
+        <span class="quick" id="qk-row"></span>
+        <button class="ghost" type="button" id="adj-edit">管理</button>
       </div>
       <div class="quick">
         <span class="hint" style="align-self:center">常用补正：</span>
         <span class="quick" id="adj-row"></span>
-        <button class="ghost" type="button" id="adj-edit">管理</button>
       </div>
       <div id="adj-editor" hidden>
         <div class="inline">
+          <button class="ghost" type="button" id="qk-save">＋ 把输入框里的表达式存为常用骰</button>
+        </div>
+        <div class="inline" style="margin-top:8px">
           <div class="field" style="flex:1 1 140px">
             <label for="adj-name">补正名称</label>
             <input type="text" id="adj-name" placeholder="朋友保底" autocomplete="off">
@@ -256,9 +282,9 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
             <label for="adj-val">数值</label>
             <input type="number" id="adj-val" value="50" step="1">
           </div>
-          <button class="ghost" type="button" id="adj-add">添加</button>
+          <button class="ghost" type="button" id="adj-add">添加补正</button>
         </div>
-        <p class="hint" style="margin-top:6px">点标签把补正接到表达式末尾，名称同时写进备注。管理模式下点标签即删除。</p>
+        <p class="hint" style="margin-top:6px">管理模式下，点常用骰或补正标签即删除；点「完成」回到正常使用。平时点补正标签会把它接到表达式末尾，名称同时写进备注。</p>
       </div>
       <p class="explain" id="explain">掷 1 个 100 面骰。结果范围 1–100。</p>
       <dl class="syntax">
@@ -289,9 +315,20 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
           <label for="skill" id="skill-label">技能值</label>
           <input type="number" id="skill" value="60" min="0" max="9999" step="1">
         </div>
+        <div class="field" id="bp-field" style="flex:0 0 120px" hidden>
+          <label for="bp">奖惩骰</label>
+          <select id="bp">
+            <option value="0">无</option>
+            <option value="1">奖励 1</option>
+            <option value="2">奖励 2</option>
+            <option value="-1">惩罚 1</option>
+            <option value="-2">惩罚 2</option>
+          </select>
+        </div>
         <button class="go" type="button" id="roll-check">检定</button>
       </div>
       <p class="explain" id="check-explain"></p>
+      <p class="hint" id="bp-hint" hidden>奖惩骰：奖励骰多掷十位骰、取较小结果；惩罚骰取较大结果；最多叠两个。只对下一次检定生效，投完自动回到「无」。</p>
       <div id="tier-editor" hidden>
         <div class="head-row" style="margin-bottom:8px">
           <span class="lbl">分级表 · 从上往下匹配，第一条命中即生效</span>
@@ -314,6 +351,33 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
       </div>
     </div>
 
+    <div class="panel" id="p-vs" role="tabpanel" aria-labelledby="tab-vs">
+      <div class="vs-grid">
+        <div class="vs-side">
+          <span class="lbl">甲方</span>
+          <select id="vs-a-src" aria-label="甲方来源"></select>
+          <div class="row2">
+            <input type="text" id="vs-a-name" aria-label="甲方名称" autocomplete="off" placeholder="名称">
+            <input type="number" id="vs-a-val" aria-label="甲方数值" min="0" max="9999" step="1">
+          </div>
+        </div>
+        <div class="vs-mid" aria-hidden="true">VS</div>
+        <div class="vs-side">
+          <span class="lbl">乙方</span>
+          <select id="vs-b-src" aria-label="乙方来源"></select>
+          <div class="row2">
+            <input type="text" id="vs-b-name" aria-label="乙方名称" autocomplete="off" placeholder="名称">
+            <input type="number" id="vs-b-val" aria-label="乙方数值" min="0" max="9999" step="1">
+          </div>
+        </div>
+      </div>
+      <div class="inline">
+        <button class="go" type="button" id="roll-vs">对抗</button>
+      </div>
+      <p class="explain" id="vs-explain"></p>
+      <p class="hint">来源里挑角色技能会自动填入名称和数值，也可以选「手填」临时写一个 NPC。双方使用「判定」页当前选的判定方案和判定骰。</p>
+    </div>
+
     <div class="panel" id="p-char" role="tabpanel" aria-labelledby="tab-char">
       <div class="inline">
         <div class="field" style="flex:0 0 auto; min-width:120px">
@@ -326,6 +390,19 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
         </div>
         <button class="ghost" type="button" id="char-new">新建角色</button>
         <button class="ghost" type="button" id="char-del">删除角色</button>
+      </div>
+      <div class="inline" id="bp2-row" hidden>
+        <div class="field" style="flex:0 0 130px">
+          <label for="bp2">奖惩骰</label>
+          <select id="bp2">
+            <option value="0">无</option>
+            <option value="1">奖励 1</option>
+            <option value="2">奖励 2</option>
+            <option value="-1">惩罚 1</option>
+            <option value="-2">惩罚 2</option>
+          </select>
+        </div>
+        <span class="hint" style="align-self:center">COC7 方案下可用，只对下一次检定生效。</span>
       </div>
       <ul class="skills" id="skills"></ul>
       <div class="inline">
@@ -398,17 +475,21 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
 
 </div>
 
-<section class="card pad">
-  <p class="note" style="border:0; padding:0; margin:0">
+<details class="seedhelp">
+  <summary>关于种子模式</summary>
+  <p>
     <b>怎么让读者相信你没有重 roll。</b>
     切到种子模式，填一个事后无法改动的公开字符串当种子（指定的楼层号、楼层发表时间、当日公告里的某个数字都可以），每次投掷序号自动 +1。
     结果完全由「种子 + 序号 + 表达式」决定：把这三项连同结果一起贴在帖子里，任何读者打开同一页面输入同样的三项，都会得到同一个数。
     序号可以手动改，用来定位和复算某一次投掷。真随机模式不具备这种可验证性，它只适合自用。
   </p>
-</section>
+</details>
 
 <footer class="foot">
-  <button class="ghost" type="button" id="backup-toggle">数据备份</button>
+  <div class="foot-row">
+    <button class="ghost" type="button" id="backup-toggle">数据备份</button>
+    <span class="ver" id="ver"></span>
+  </div>
   <div class="card pad" id="backup" hidden>
     <p class="note" style="border:0; padding:0; margin:0 0 10px">
       这个页面是工具，不是存档柜。角色、随机表、常用补正、分级表都只存在这台浏览器里，清缓存就没了。
@@ -430,7 +511,8 @@ button.ghost:hover{border-color:var(--accent); color:var(--accent)}
 <script>
 "use strict";
 (function(){
-const MAX_DICE=500, MAX_FACES=1000000, MAX_REPEAT=100, LOG_CAP=300, KEY="anke-dice-v1";
+const VERSION="1.1.0";
+const MAX_DICE=500, MAX_FACES=1000000, MAX_REPEAT=100, LOG_CAP=300, MAX_QUICK=20, KEY="anke-dice-v1", THEME_KEY="anke-dice-theme";
 
 /* ---------- 随机数 ---------- */
 function xmur3(str){
@@ -489,6 +571,8 @@ const state={
   chars:[{name:"示例角色", skills:[{name:"侦查",val:60},{name:"图书馆",val:70},{name:"聆听",val:45},{name:"幸运",val:55}]}],
   who:0,
   adjs:[{name:"朋友保底",delta:50},{name:"旧识",delta:20},{name:"初次见面",delta:-10}],
+  quick:["d100","d20","d6","2d6","3d6+2","4d6kh3","5#d100"],
+  vs:{a:{name:"甲", val:60}, b:{name:"乙", val:50}},
   adjEdit:false,
   table:[
     {w:3, text:"什么也没发生，但你注意到走廊尽头的门开着"},
@@ -596,13 +680,14 @@ function updateExplain(){
 }
 
 /* ---------- 判定 ---------- */
+/* rank 只用于对抗检定比较：数字越大越好 */
 function gradeCoC(roll,skill){
-  if(roll===1) return {k:"crit",label:"大成功"};
-  if(skill<50 ? roll>=96 : roll===100) return {k:"fumble",label:"大失败"};
-  if(roll<=Math.floor(skill/5)) return {k:"ok",label:"极难成功"};
-  if(roll<=Math.floor(skill/2)) return {k:"ok",label:"困难成功"};
-  if(roll<=skill) return {k:"ok",label:"成功"};
-  return {k:"fail",label:"失败"};
+  if(roll===1) return {k:"crit",label:"大成功",rank:5};
+  if(skill<50 ? roll>=96 : roll===100) return {k:"fumble",label:"大失败",rank:0};
+  if(roll<=Math.floor(skill/5)) return {k:"ok",label:"极难成功",rank:4};
+  if(roll<=Math.floor(skill/2)) return {k:"ok",label:"困难成功",rank:3};
+  if(roll<=skill) return {k:"ok",label:"成功",rank:2};
+  return {k:"fail",label:"失败",rank:1};
 }
 
 /* 阈值算式：数字、值、+ - * / ( )、floor/ceil/round */
@@ -645,19 +730,23 @@ function evalThreshold(src, base){
   return out;
 }
 function fmtNum(n){ return Number.isInteger(n) ? String(n) : String(Math.round(n*100)/100); }
+/* 自定义表的 rank：先按色标分档（大成功色 > 成功色 > 其他），同色标内越靠上越好 */
+const KBASE={crit:4000, ok:3000, "":2000, fail:1000, fumble:0};
 function gradeCustom(total, base){
-  for(const t of state.tiers){
-    if(t.op==="else") return {k:t.k, label:t.name||"（未命名）"};
-    const v=evalThreshold(t.val, base);
-    if((t.op==="le"&&total<=v)||(t.op==="ge"&&total>=v)||(t.op==="eq"&&total===v))
-      return {k:t.k, label:t.name||"（未命名）"};
+  for(let i=0;i<state.tiers.length;i++){
+    const t=state.tiers[i];
+    const hit = t.op==="else" ? true : (function(){
+      const v=evalThreshold(t.val, base);
+      return (t.op==="le"&&total<=v)||(t.op==="ge"&&total>=v)||(t.op==="eq"&&total===v);
+    })();
+    if(hit) return {k:t.k, label:t.name||"（未命名）", rank:(KBASE[t.k]!=null?KBASE[t.k]:2000)-i};
   }
-  return {k:"", label:"未命中任何等级"};
+  return {k:"", label:"未命中任何等级", rank:0};
 }
 function schemeDie(){ return state.scheme==="custom" ? (el.die.value.trim()||"d100") : "d100"; }
 function gradeFor(total, base){
   if(state.scheme==="coc") return gradeCoC(total, base);
-  if(state.scheme==="th") return total<=base ? {k:"ok",label:"成功"} : {k:"fail",label:"失败"};
+  if(state.scheme==="th") return total<=base ? {k:"ok",label:"成功",rank:2} : {k:"fail",label:"失败",rank:1};
   return gradeCustom(total, base);
 }
 
@@ -700,12 +789,15 @@ function renderTiers(){
     "</div>").join("");
 }
 function updateCheckExplain(){
+  updateVsExplain();
   const base=parseInt(el.skill.value,10);
   const node=el.checkExplain;
   node.className="explain";
   if(!Number.isFinite(base)){ node.className="explain bad"; node.textContent="先填一个技能值。"; return; }
   if(state.scheme==="coc"){
-    node.textContent="掷 d100。技能值 "+base+" → 大成功 1；极难 ≤"+Math.floor(base/5)+"；困难 ≤"+Math.floor(base/2)+"；成功 ≤"+base+"；大失败 "+(base<50?"≥96":"＝100")+"。";
+    const bp=bpNet();
+    node.textContent="掷 d100。技能值 "+base+" → 大成功 1；极难 ≤"+Math.floor(base/5)+"；困难 ≤"+Math.floor(base/2)+"；成功 ≤"+base+"；大失败 "+(base<50?"≥96":"＝100")+"。"+
+      (bp>0 ? "　本次带 "+bpName(bp)+"：多掷 "+bp+" 个十位骰，取较小的结果。" : bp<0 ? "　本次带 "+bpName(bp)+"：多掷 "+(-bp)+" 个十位骰，取较大的结果。" : "");
     return;
   }
   if(state.scheme==="th"){
@@ -737,13 +829,35 @@ function setScheme(s){
   if(!custom) el.die.value="d100";
   el.tierEditor.hidden=!custom;
   el.skillLabel.textContent = state.scheme==="th" ? "成功线" : "技能值";
+  const coc=state.scheme==="coc";
+  el.bpField.hidden=!coc; el.bp2Row.hidden=!coc; el.bpHint.hidden=!coc;
+  if(!coc) setBp(0);
   if(custom) renderTiers();
   updateCheckExplain(); save();
+}
+
+/* ---------- 奖励 / 惩罚骰（COC7） ---------- */
+function setBp(n){
+  el.bp.value=String(n); el.bp2.value=String(n);
+  updateCheckExplain();
+}
+function bpNet(){ return state.scheme==="coc" ? (parseInt(el.bp.value,10)||0) : 0; }
+function bpName(n){ return n>0 ? "奖励"+n : n<0 ? "惩罚"+(-n) : ""; }
+/* d100 拆成十位骰 + 个位骰：奖励多掷十位骰取较小结果，惩罚取较大；十位 00 配个位 0 是 100 */
+function rollBP(rng, n){
+  const units=Math.floor(rng()*10);
+  const tens=[];
+  for(let i=0;i<Math.abs(n)+1;i++) tens.push(Math.floor(rng()*10)*10);
+  const cand=tens.map(t=>{ const v=t+units; return v===0 ? 100 : v; });
+  const total = n>0 ? Math.min.apply(null,cand) : Math.max.apply(null,cand);
+  const tensText=tens.map(t=>t===0?"00":String(t)).join("/");
+  return {total:total, detail:"d100 "+bpName(n)+"[十位 "+tensText+" · 个位 "+units+" → "+cand.join("/")+" 取 "+total+"]"};
 }
 
 /* ---------- 角色 ---------- */
 function curChar(){ return state.chars[state.who] || null; }
 function renderChars(){
+  renderVsSources();
   el.who.innerHTML=state.chars.map((c,i)=>'<option value="'+i+'"'+(i===state.who?" selected":"")+">"+esc(c.name||"未命名")+"</option>").join("");
   const c=curChar();
   el.whoName.value = c ? c.name : "";
@@ -823,7 +937,10 @@ function updateTableExplain(){
 
 /* ---------- DOM ---------- */
 const $=id=>document.getElementById(id);
-const el={seed:$("seed"), idx:$("idx"), srcTrue:$("src-true"), srcSeed:$("src-seed"), srcnote:$("srcnote"),
+const el={seed:$("seed"), idx:$("idx"), srcTrue:$("src-true"), srcSeed:$("src-seed"), srcnote:$("srcnote"), seedgrp:$("seedgrp"),
+  qkRow:$("qk-row"), theme:$("theme"),
+  bp:$("bp"), bp2:$("bp2"), bpField:$("bp-field"), bp2Row:$("bp2-row"), bpHint:$("bp-hint"),
+  vsA:{src:$("vs-a-src"), name:$("vs-a-name"), val:$("vs-a-val")}, vsB:{src:$("vs-b-src"), name:$("vs-b-name"), val:$("vs-b-val")}, vsExplain:$("vs-explain"),
   expr:$("expr"), explain:$("explain"), memo:$("memo"), skill:$("skill"), skillLabel:$("skill-label"),
   adjRow:$("adj-row"), adjEditor:$("adj-editor"), adjName:$("adj-name"), adjVal:$("adj-val"),
   scheme:$("scheme"), die:$("die"), checkExplain:$("check-explain"), tierEditor:$("tier-editor"), tiers:$("tiers"),
@@ -841,11 +958,118 @@ function setSource(src){
   const seeded = src==="seed";
   el.srcTrue.setAttribute("aria-pressed", String(!seeded));
   el.srcSeed.setAttribute("aria-pressed", String(seeded));
-  el.seed.disabled=!seeded; el.idx.disabled=!seeded;
+  el.seedgrp.hidden=!seeded;
+  el.srcnote.hidden=!seeded;
   el.srcnote.innerHTML = seeded
     ? "<b>种子模式</b>：该模式下，骰点结果由[种子 + 序号 + 表达式]唯一决定，每骰一次序号自动加一。"
-    : "<b>真随机</b>：用浏览器的加密随机数，不可复现，适合自己跑团或试手。";
+    : "";
   save();
+}
+
+/* ---------- 主题：自动 / 昼 / 夜 ---------- */
+const THEME_NAMES={auto:"自动", light:"昼", dark:"夜"};
+const darkMq=window.matchMedia?matchMedia("(prefers-color-scheme: dark)"):null;
+function getTheme(){
+  try{ const t=localStorage.getItem(THEME_KEY); return t==="light"||t==="dark"?t:"auto"; }catch(e){ return "auto"; }
+}
+function applyTheme(t){
+  const root=document.documentElement;
+  if(t==="auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", t);
+  let label=THEME_NAMES[t];
+  if(t==="auto") label+="（"+((darkMq&&darkMq.matches)?"夜":"昼")+"）";
+  el.theme.textContent="主题 · "+label;
+  el.theme.setAttribute("aria-label","当前主题："+label+"，点击切换");
+  try{ if(t==="auto") localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY,t); }catch(e){}
+}
+
+/* ---------- 常用骰 ---------- */
+function renderQuick(){
+  if(!state.quick.length){
+    el.qkRow.innerHTML='<span class="hint" style="align-self:center">（还没有，点「管理」添加）</span>';
+    return;
+  }
+  el.qkRow.innerHTML=state.quick.map((q,i)=>
+    '<button class="ghost qk" type="button" data-i="'+i+'">'+esc(q)+(state.adjEdit?" ×":"")+"</button>"
+  ).join("");
+}
+
+/* ---------- 对抗检定 ---------- */
+function renderVsSources(){
+  const opt=(v,t)=>'<option value="'+esc(v)+'">'+esc(t)+"</option>";
+  let html=opt("","手填");
+  state.chars.forEach((c,ci)=>{
+    if(!c.skills.length) return;
+    html+='<optgroup label="'+esc(c.name||"未命名")+'">'+
+      c.skills.map((s,si)=>opt(ci+":"+si,(c.name||"未命名")+" · "+(s.name||"未命名技能")+"（"+s.val+"）")).join("")+
+    "</optgroup>";
+  });
+  for(const side of [el.vsA, el.vsB]){
+    const keep=side.src.value;
+    side.src.innerHTML=html;
+    side.src.value=[].some.call(side.src.options,o=>o.value===keep)?keep:"";
+  }
+}
+function pickVsSource(side, key){
+  const v=side.src.value;
+  if(!v) return;
+  const parts=v.split(":"), c=state.chars[+parts[0]], s=c&&c.skills[+parts[1]];
+  if(!s) return;
+  side.name.value=(c.name||"未命名")+"·"+(s.name||"未命名技能");
+  side.val.value=String(s.val);
+  state.vs[key]={name:side.name.value, val:s.val};
+  updateVsExplain(); save();
+}
+function updateVsExplain(){
+  const node=el.vsExplain;
+  node.className="explain";
+  const base="双方各掷一次判定骰（"+schemeDie()+"），先看是否成功：一成一败，成功的一方胜；";
+  if(state.scheme==="coc") node.textContent=base+"同为成功时比成功等级，等级也相同则数值高者胜，仍相同算平局；双方都失败算平局。对抗暂不使用奖惩骰。";
+  else if(state.scheme==="th") node.textContent=base+"双方结果相同算平局。单阈值不分等级。";
+  else node.textContent=base+"同为成功时按分级表比较（大成功色高于成功色，同色标内越靠上越好），同级算平局；双方都失败算平局。";
+}
+function rollSide(side, rng, p){
+  const base=parseInt(side.val.value,10);
+  if(!Number.isFinite(base)||base<0) throw new Error((side.name.value||"某一方")+"的数值需为 0 或正整数");
+  const r=rollOnce(p.terms, rng);
+  const g=gradeFor(r.total, base);
+  return {name:side.name.value.trim()||"未命名", base:base, total:r.total, g:g, detail:r.detail};
+}
+const isWin=g=>g.k==="crit"||g.k==="ok";
+function doVs(){
+  const die=schemeDie();
+  let p, src, a, b;
+  try{
+    p=parseExpr(die);
+    if(p.repeat>1) throw new Error("判定骰不能带重复次数（去掉 # 或 x）");
+    src=currentRng();
+    a=rollSide(el.vsA, src.rng, p);
+    b=rollSide(el.vsB, src.rng, p);
+  }catch(err){ return showError(err.message); }
+  src.advance();
+  let winner=null, reason;
+  const sa=isWin(a.g), sb=isWin(b.g);
+  if(sa&&!sb){ winner=a; reason="只有"+a.name+"成功"; }
+  else if(!sa&&sb){ winner=b; reason="只有"+b.name+"成功"; }
+  else if(!sa&&!sb){ reason="双方都失败，平局"; }
+  else if(a.g.rank!==b.g.rank){
+    winner=a.g.rank>b.g.rank?a:b;
+    reason="成功等级更高（"+winner.g.label+" 高于 "+(winner===a?b:a).g.label+"）";
+  }
+  else if(state.scheme==="coc"&&a.base!==b.base){
+    winner=a.base>b.base?a:b;
+    reason="同为"+a.g.label+"，数值高者胜（"+Math.max(a.base,b.base)+" 高于 "+Math.min(a.base,b.base)+"）";
+  }
+  else reason="同为"+a.g.label+"，平局";
+  const line=(x)=>x.name+"（"+x.base+"）掷 "+x.total+" "+x.g.label;
+  const big=winner?winner.name+" 胜":"平局";
+  const schemeName=state.scheme==="coc"?"COC7":state.scheme==="th"?"单阈值":"自定义";
+  el.out.className="out";
+  el.out.innerHTML='<div class="big'+(winner?" ok":"")+'">'+esc(big)+"</div>"+
+    '<div class="grade">'+esc(reason)+"</div>"+
+    [a,b].map(x=>'<div class="vs-line'+(x===winner?" win":"")+'"><span class="tag">'+(x===a?"甲":"乙")+"</span> "+esc(line(x))+"</div>").join("")+
+    '<div class="detail">'+esc(schemeName+" · "+die+(src.tag?"　〔种子 "+src.tag+"〕":""))+"</div>";
+  addLog({q:"对抗 "+a.name+"（"+a.base+"） vs "+b.name+"（"+b.base+"）", v:big, k:winner?"ok":"",
+          meta:line(a)+" ｜ "+line(b)+" · "+reason+" · "+schemeName, tag:src.tag});
 }
 function currentRng(){
   if(state.source==="seed"){
@@ -906,7 +1130,7 @@ function save(){
     localStorage.setItem(KEY, JSON.stringify({
       source:state.source, seed:el.seed.value, index:el.idx.value,
       scheme:state.scheme, die:el.die.value, tiers:state.tiers, chars:state.chars, who:state.who,
-      adjs:state.adjs, memo:el.memo.value, table:state.table,
+      adjs:state.adjs, memo:el.memo.value, table:state.table, quick:state.quick, vs:state.vs,
       log:state.log, no:state.no, samples:state.samples,
       expr:el.expr.value, skill:el.skill.value, draws:el.draws.value, uniq:el.uniq.checked
     }));
@@ -933,6 +1157,11 @@ function load(){
     state.samples = d.samples===true;
     if(Array.isArray(d.tiers)&&d.tiers.length) state.tiers=d.tiers;
     if(Array.isArray(d.adjs)) state.adjs=d.adjs;
+    if(Array.isArray(d.quick)) state.quick=d.quick.filter(q=>typeof q==="string"&&q.trim()).slice(0,MAX_QUICK);
+    if(d.vs&&d.vs.a&&d.vs.b){
+      state.vs={a:{name:String(d.vs.a.name||"甲"), val:parseInt(d.vs.a.val,10)||0},
+                b:{name:String(d.vs.b.name||"乙"), val:parseInt(d.vs.b.val,10)||0}};
+    }
     if(typeof d.memo==="string") el.memo.value=d.memo;
     if(Array.isArray(d.chars)&&d.chars.length) state.chars=d.chars;
     state.who = Number.isFinite(d.who)&&d.who>=0&&d.who<state.chars.length ? d.who : 0;
@@ -954,31 +1183,72 @@ function doFree(){
   const q=(p.repeat>1?p.repeat+"#":"")+p.text;
   const v=totals.join(", ");
   const multi=p.terms.length>1;
-  const detail=results.map(r=>r.detail+(multi?" = "+r.total:"")).join("　｜　");
-  showResult({big:v, detail:detail+(src.tag?"　〔种子 "+src.tag+"〕":"")});
-  addLog({q:q, v:v, meta:detail, tag:src.tag});
+  let detail=results.map(r=>r.detail+(multi?" = "+r.total:"")).join("　｜　");
+  let summary="", metaText=detail;
+  if(p.repeat>1){
+    const sum=totals.reduce((a,b)=>a+b,0);
+    const avg=Math.round(sum/totals.length*10)/10;
+    summary="合计 "+sum+" · 最大 "+Math.max.apply(null,totals)+" · 最小 "+Math.min.apply(null,totals)+" · 均值 "+avg;
+    metaText="【"+summary+"】 "+detail;   // 日志里把汇总写在明细前面，复制出去也带着
+  }
+  showResult({big:v, k:"", grade:summary, detail:detail+(src.tag?"　〔种子 "+src.tag+"〕":"")});
+  addLog({q:q, v:v, meta:metaText, tag:src.tag});
 }
-function doCheck(who){
-  const base = who ? who.val : parseInt(el.skill.value,10);
-  if(!Number.isFinite(base)||base<0) return showError("技能值需为 0 或正整数");
+/* 最近一次失败的 COC7 检定，供「孤注一掷」重投；只存内存，刷新即忘 */
+let lastFail=null;
+function doCheck(who, push){
+  let base, label, bp;
+  if(push){ base=push.base; label=push.label; bp=push.bp; }
+  else{
+    base = who ? who.val : parseInt(el.skill.value,10);
+    if(!Number.isFinite(base)||base<0) return showError("技能值需为 0 或正整数");
+    bp = bpNet();
+  }
   const die=schemeDie();
   let p, src, total, detail, g;
   try{
     p=parseExpr(die);
     if(p.repeat>1) throw new Error("判定骰不能带重复次数（去掉 # 或 x）");
     src=currentRng();
-    const r=rollOnce(p.terms, src.rng);
-    total=r.total; detail=r.detail+(p.terms.length>1?" = "+r.total:"");
+    if(bp!==0){                       // 有奖惩骰时才走拆十位/个位的新路径，没有时与旧版结果完全一致
+      const r=rollBP(src.rng, bp);
+      total=r.total; detail=r.detail;
+    }else{
+      const r=rollOnce(p.terms, src.rng);
+      total=r.total; detail=r.detail+(p.terms.length>1?" = "+r.total:"");
+    }
     g=gradeFor(total, base);
   }catch(err){ return showError(err.message); }
   src.advance();
-  const label = who ? who.label+"（"+base+"）" : die+" 基准 "+base;
+  if(!push){
+    label = who ? who.label+"（"+base+"）" : die+" 基准 "+base;
+    if(bp!==0) label+=" "+bpName(bp);
+  }
   const schemeName = state.scheme==="coc" ? "COC7" : state.scheme==="th" ? "单阈值" : "自定义";
+  const qText = push ? "孤注一掷 · "+label : label;
   showResult({
     big:String(total), grade:g.label, k:g.k,
-    detail:label+"　"+schemeName+(detail.indexOf("[")>=0?"　"+detail:"")+(src.tag?"　〔种子 "+src.tag+"〕":"")
+    detail:qText+"　"+schemeName+(detail.indexOf("[")>=0?"　"+detail:"")+(src.tag?"　〔种子 "+src.tag+"〕":"")
   });
-  addLog({q:label, v:total+" "+g.label, k:g.k, meta:schemeName+" · "+detail, tag:src.tag});
+  addLog({q:qText, v:total+" "+g.label, k:g.k,
+          meta:(push?"承接 #"+push.no+" 的失败 · ":"")+schemeName+" · "+detail, tag:src.tag});
+  if(!push) setBp(0);                 // 奖惩骰只管这一次
+  const failed = g.k==="fail"||g.k==="fumble";
+  if(push){
+    el.out.insertAdjacentHTML("beforeend",
+      '<div class="detail">'+(failed?"孤注一掷再次失败：后果由 KP 判定，通常比普通失败更严重。":"孤注一掷成功。")+"</div>");
+    lastFail=null;
+  }else if(state.scheme==="coc" && g.k==="fail"){   // 大失败不给按钮，规则以 KP 为准
+    lastFail={base:base, label:label, bp:bp, no:state.no};
+    el.out.insertAdjacentHTML("beforeend",
+      '<div class="pushrow"><button class="ghost" type="button" id="push-btn">孤注一掷（重投）</button>'+
+      '<span class="hint">幸运 / 理智 / 战斗类一般不可孤注，以 KP 为准</span></div>');
+  }else lastFail=null;
+}
+function doPush(){
+  if(!lastFail) return;
+  const lf=lastFail; lastFail=null;
+  doCheck(null, lf);
 }
 function doTable(){
   let rows, n, src, picked;
@@ -1097,10 +1367,10 @@ el.skills.addEventListener("click",e=>{
 function bkFlash(msg){ el.bkFlash.textContent=msg; setTimeout(()=>{ if(el.bkFlash.textContent===msg) el.bkFlash.textContent=""; },2600); }
 function backupPayload(){
   return {
-    tool:"安科骰点台", v:1,
+    tool:"安科骰点台", v:1, version:VERSION,
     exported:new Date().toISOString().slice(0,19).replace("T"," ")+" UTC",
     scheme:state.scheme, die:el.die.value,
-    tiers:state.tiers, adjs:state.adjs, table:state.table, chars:state.chars
+    tiers:state.tiers, adjs:state.adjs, quick:state.quick, table:state.table, chars:state.chars
   };
 }
 function applyBackup(raw){
@@ -1113,7 +1383,17 @@ function applyBackup(raw){
       name:String(c.name||"未命名"),
       skills:Array.isArray(c.skills)?c.skills.map(s=>({name:String(s.name||""),val:parseInt(s.val,10)||0})):[]
     }));
-    state.who=0; renderChars(); got.push(state.chars.length+" 个角色");
+    state.who=0; renderChars(); renderVsSources(); got.push(state.chars.length+" 个角色");
+  }
+  if(Array.isArray(d.quick)){
+    const ok=[];
+    for(const q of d.quick){
+      if(typeof q!=="string") continue;
+      const s=q.trim();
+      if(!s||ok.indexOf(s)>=0) continue;
+      try{ parseExpr(s); ok.push(s); }catch(e){}
+    }
+    state.quick=ok.slice(0,MAX_QUICK); renderQuick(); got.push(state.quick.length+" 个常用骰");
   }
   if(Array.isArray(d.table)&&d.table.length){
     state.table=d.table.map(r=>({w:parseInt(r.w,10)>0?parseInt(r.w,10):1, text:String(r.text||"")}));
@@ -1180,12 +1460,29 @@ $("idx-reset").addEventListener("click",()=>{
   flash(state.source==="seed"?"序号已复位到 1":"序号已复位（当前是纯随机，用不到它）");
 });
 
-/* 常用补正 */
+/* 常用骰 + 常用补正（共用一个「管理」开关） */
 $("adj-edit").addEventListener("click",e=>{
   state.adjEdit=!state.adjEdit;
   e.target.textContent=state.adjEdit?"完成":"管理";
   el.adjEditor.hidden=!state.adjEdit;
-  renderAdjs();
+  renderAdjs(); renderQuick();
+});
+$("qk-save").addEventListener("click",()=>{
+  const raw=el.expr.value.trim();
+  if(!raw) return flash("输入框是空的，先写一条表达式");
+  try{ parseExpr(raw); }catch(err){ return flash("这条表达式有问题："+err.message); }
+  if(state.quick.indexOf(raw)>=0) return flash("「"+raw+"」已经在常用骰里了");
+  if(state.quick.length>=MAX_QUICK) return flash("常用骰最多 "+MAX_QUICK+" 个，先删掉几个");
+  state.quick.push(raw); renderQuick(); save(); flash("已存入常用骰：" + raw);
+});
+el.qkRow.addEventListener("click",e=>{
+  const btn=e.target.closest(".qk"); if(!btn) return;
+  const i=+btn.dataset.i, q=state.quick[i]; if(q==null) return;
+  if(state.adjEdit){ state.quick.splice(i,1); renderQuick(); save(); flash("已删除「"+q+"」"); return; }
+  el.expr.value=q;
+  updateExplain(); save();
+  el.expr.focus();
+  el.expr.setSelectionRange(el.expr.value.length, el.expr.value.length);
 });
 $("adj-add").addEventListener("click",()=>{
   const name=el.adjName.value.trim();
@@ -1250,23 +1547,35 @@ el.tbRows.addEventListener("click",e=>{
   state.table.splice(+btn.closest(".tb-row").dataset.i,1);
   renderTable(); save();
 });
-document.querySelectorAll("[data-expr]").forEach(b=>b.addEventListener("click",()=>{
-  el.expr.value=b.dataset.expr;
-  updateExplain(); save();
-  el.expr.focus();
-  el.expr.setSelectionRange(el.expr.value.length, el.expr.value.length);
-}));
 document.querySelectorAll('[role="tab"]').forEach(tab=>tab.addEventListener("click",()=>{
   document.querySelectorAll('[role="tab"]').forEach(t=>t.setAttribute("aria-selected",String(t===tab)));
   document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("on", p.id===tab.getAttribute("aria-controls")));
   // 隐藏时量不到高度，切回来重新撑开内容框
   if(tab.id==="tab-table") el.tbRows.querySelectorAll(".tb-t").forEach(autoGrow);
+  if(tab.id==="tab-vs"){ renderVsSources(); updateVsExplain(); }
 }));
-$("theme").addEventListener("click",()=>{
-  const cur=document.documentElement.getAttribute("data-theme");
-  const dark = cur ? cur==="dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  document.documentElement.setAttribute("data-theme", dark?"light":"dark");
+
+/* 对抗检定 */
+$("roll-vs").addEventListener("click",doVs);
+el.bp.addEventListener("change",()=>setBp(el.bp.value));
+el.bp2.addEventListener("change",()=>setBp(el.bp2.value));
+el.out.addEventListener("click",e=>{ if(e.target.closest("#push-btn")) doPush(); });
+[["a",el.vsA],["b",el.vsB]].forEach(pair=>{
+  const key=pair[0], side=pair[1];
+  side.src.addEventListener("change",()=>pickVsSource(side,key));
+  side.name.addEventListener("input",()=>{ state.vs[key].name=side.name.value; save(); });
+  side.val.addEventListener("input",()=>{ const v=parseInt(side.val.value,10); if(Number.isFinite(v)) state.vs[key].val=v; save(); });
 });
+
+/* 主题三态：自动 → 昼 → 夜 → 自动 */
+el.theme.addEventListener("click",()=>{
+  const order=["auto","light","dark"];
+  applyTheme(order[(order.indexOf(getTheme())+1)%3]);
+});
+if(darkMq){
+  const onChange=()=>{ if(getTheme()==="auto") applyTheme("auto"); };
+  if(darkMq.addEventListener) darkMq.addEventListener("change",onChange); else if(darkMq.addListener) darkMq.addListener(onChange);
+}
 $("copy").addEventListener("click",()=>{
   const text=logText();
   if(!text) return flash("日志是空的");
@@ -1289,8 +1598,14 @@ if(!load()){
   ];
   setSource("true"); setScheme("coc");
 }
+$("ver").textContent="v"+VERSION;
+applyTheme(getTheme());
+el.vsA.name.value=state.vs.a.name; el.vsA.val.value=String(state.vs.a.val);
+el.vsB.name.value=state.vs.b.name; el.vsB.val.value=String(state.vs.b.val);
 updateExplain();
+updateVsExplain();
 renderAdjs();
+renderQuick();
 renderTable();
 renderChars();
 renderLog();
