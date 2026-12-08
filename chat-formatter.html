@@ -2,46 +2,129 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#f7f5f2">
 <title>聊天整理工具</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
 
+  /* ============ 主题令牌 ============ */
   :root {
+    color-scheme: light;
+
     --bg: #f7f5f2;
     --surface: #ffffff;
     --border: #e2ddd8;
     --accent: #6b7c6e;
     --accent-soft: #e8ede9;
+    --accent-contrast: #ffffff;
     --text: #2c2c2c;
     --text-dim: #888;
+    --text-faint: #bbb;
+    --danger: #c0392b;
+
     --mono: 'Courier New', 'Noto Sans Mono CJK SC', monospace;
     --sans: 'PingFang SC', 'Microsoft YaHei', sans-serif;
   }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: #191918;
+    --surface: #232321;
+    --border: #363632;
+    --accent: #93ab99;
+    --accent-soft: #2a332d;
+    --accent-contrast: #14150f;
+    --text: #e7e4de;
+    --text-dim: #97978f;
+    --text-faint: #63635c;
+    --danger: #e2837a;
+  }
+
+  html { -webkit-text-size-adjust: 100%; }
 
   body {
     background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
     min-height: 100vh;
-    padding: 32px 20px;
+    padding: 32px 20px 48px;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
+
+  /* ============ 顶栏 ============ */
+  .topbar {
+    max-width: 1100px;
+    margin: 0 auto 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand { display: flex; align-items: baseline; gap: 9px; }
 
   h1 {
     font-size: 15px;
     font-weight: 600;
     letter-spacing: 0.08em;
     color: var(--accent);
-    margin-bottom: 24px;
     text-transform: uppercase;
+  }
+
+  .version {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    color: var(--text-faint);
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+  }
+
+  /* ============ 通用分段控件 ============ */
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+
+  .seg button {
+    background: var(--surface);
+    border: none;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-family: var(--sans);
+    border-right: 1px solid var(--border);
+    transition: background-color 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+
+  .seg button:last-child { border-right: none; }
+  .seg button.active { background: var(--accent); color: var(--accent-contrast); }
+  .seg button:not(.active):hover { background: var(--accent-soft); color: var(--text); }
+
+  .theme-seg button { padding: 6px 12px; font-size: 12px; }
+
+  /* ============ 主容器 ============ */
+  .wrap {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
 
   .layout {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
-    max-width: 1100px;
-    margin: 0 auto;
   }
 
   .panel {
@@ -51,6 +134,7 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    transition: background-color 0.25s ease, border-color 0.25s ease;
   }
 
   .panel-header {
@@ -63,7 +147,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
     text-transform: uppercase;
+  }
+
+  .panel-hint {
+    font-weight: 400;
+    color: var(--text-faint);
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
   textarea {
@@ -80,15 +173,15 @@
     min-height: 340px;
   }
 
-  textarea::placeholder { color: #bbb; }
+  textarea::placeholder { color: var(--text-faint); }
 
+  /* ============ 名称映射 ============ */
   .mapping-section {
-    max-width: 1100px;
-    margin: 0 auto 14px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 14px 16px;
+    transition: background-color 0.25s ease, border-color 0.25s ease;
   }
 
   .mapping-header {
@@ -101,9 +194,24 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .mapping-header .tip {
+    font-weight: 400;
+    color: var(--text-faint);
+    font-size: 11px;
+    letter-spacing: 0;
+    text-transform: none;
   }
 
   .mapping-rows { display: flex; flex-direction: column; gap: 6px; }
+
+  .mapping-empty {
+    font-size: 12px;
+    color: var(--text-faint);
+    padding: 2px 0;
+  }
 
   .mapping-row {
     display: flex;
@@ -122,15 +230,17 @@
     background: var(--bg);
     outline: none;
     width: 140px;
-    transition: border-color 0.15s;
+    min-width: 0;
+    transition: border-color 0.15s, background-color 0.25s;
   }
 
+  .mapping-row input::placeholder { color: var(--text-faint); }
   .mapping-row input:focus { border-color: var(--accent); }
 
   .arrow { color: var(--text-dim); font-size: 13px; flex-shrink: 0; }
 
   .btn-add {
-    margin-top: 8px;
+    margin-top: 10px;
     background: none;
     border: 1px dashed var(--border);
     border-radius: 4px;
@@ -139,24 +249,28 @@
     color: var(--text-dim);
     cursor: pointer;
     font-family: var(--sans);
-    transition: all 0.15s;
+    transition: border-color 0.15s, color 0.15s;
     width: fit-content;
   }
 
   .btn-add:hover { border-color: var(--accent); color: var(--accent); }
 
   .btn-remove {
-    background: none; border: none; color: var(--border);
-    cursor: pointer; font-size: 16px; padding: 0 2px;
-    line-height: 1; transition: color 0.15s;
+    background: none;
+    border: none;
+    color: var(--text-faint);
+    cursor: pointer;
+    font-size: 17px;
+    padding: 0 4px;
+    line-height: 1;
+    flex-shrink: 0;
+    transition: color 0.15s;
   }
 
-  .btn-remove:hover { color: #c0392b; }
+  .btn-remove:hover { color: var(--danger); }
 
-  /* 选项栏 */
+  /* ============ 选项栏 ============ */
   .options-bar {
-    max-width: 1100px;
-    margin: 0 auto 14px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 6px;
@@ -165,6 +279,7 @@
     align-items: center;
     gap: 14px;
     flex-wrap: wrap;
+    transition: background-color 0.25s ease, border-color 0.25s ease;
   }
 
   .opt-label {
@@ -175,364 +290,681 @@
     text-transform: uppercase;
   }
 
-  .seg {
-    display: inline-flex;
-    border: 1px solid var(--border);
-    border-radius: 5px;
-    overflow: hidden;
-  }
-
-  .seg button {
-    background: var(--surface);
-    border: none;
-    padding: 6px 14px;
-    font-size: 13px;
-    color: var(--text-dim);
-    cursor: pointer;
-    font-family: var(--sans);
-    border-right: 1px solid var(--border);
-    transition: all 0.15s;
-  }
-
-  .seg button:last-child { border-right: none; }
-  .seg button.active { background: var(--accent); color: white; }
-  .seg button:not(.active):hover { background: var(--accent-soft); }
+  .opt-divider { color: var(--border); font-size: 13px; margin: 0 2px; }
 
   .opt-hint {
     font-size: 11px;
-    color: #bbb;
+    color: var(--text-faint);
     letter-spacing: 0;
+    line-height: 1.5;
   }
 
+  /* ============ 操作栏 ============ */
   .actions {
-    max-width: 1100px;
-    margin: 14px auto 0;
     display: flex;
     gap: 10px;
     align-items: center;
+    flex-wrap: wrap;
   }
 
   .btn-run {
-    background: var(--accent); color: white; border: none;
-    border-radius: 5px; padding: 9px 24px; font-size: 13px;
-    font-weight: 600; cursor: pointer; font-family: var(--sans);
-    letter-spacing: 0.04em; transition: opacity 0.15s;
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border: none;
+    border-radius: 5px;
+    padding: 9px 24px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--sans);
+    letter-spacing: 0.04em;
+    transition: opacity 0.15s;
   }
 
   .btn-run:hover { opacity: 0.85; }
+  .btn-run:active { transform: translateY(1px); }
 
   .btn-copy {
-    background: var(--accent-soft); color: var(--accent);
-    border: 1px solid transparent; border-radius: 5px;
-    padding: 9px 18px; font-size: 13px; font-weight: 600;
-    cursor: pointer; font-family: var(--sans);
-    letter-spacing: 0.04em; transition: all 0.15s;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid transparent;
+    border-radius: 5px;
+    padding: 9px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: var(--sans);
+    letter-spacing: 0.04em;
+    transition: border-color 0.15s, background-color 0.15s, color 0.15s;
   }
 
   .btn-copy:hover { border-color: var(--accent); }
-  .btn-copy.copied { background: var(--accent); color: white; }
 
-  .status { font-size: 12px; color: var(--text-dim); margin-left: auto; }
+  .btn-copy.copied {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-color: transparent;
+  }
+
+  .btn-ghost {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: 5px;
+    padding: 9px 16px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: var(--sans);
+    transition: border-color 0.15s, color 0.15s;
+  }
+
+  .btn-ghost:hover { border-color: var(--text-dim); color: var(--text); }
+
+  .status {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-left: auto;
+    line-height: 1.5;
+  }
+
+  .status.warn { color: var(--danger); }
+
+  /* ============ 手机端 ============ */
+  @media (max-width: 720px) {
+    body { padding: 16px 12px 40px; }
+
+    .topbar { margin-bottom: 12px; gap: 10px; }
+    h1 { font-size: 13px; }
+    .version { font-size: 10px; }
+    .theme-seg button { padding: 8px 11px; }
+
+    .wrap { gap: 10px; }
+    .layout { grid-template-columns: 1fr; gap: 10px; }
+
+    textarea {
+      min-height: 200px;
+      font-size: 16px;          /* 防止 iOS 聚焦时自动放大 */
+      line-height: 1.65;
+      padding: 12px;
+    }
+    #output { min-height: 170px; }
+
+    .mapping-section { padding: 12px; }
+    .mapping-row { gap: 6px; }
+    .mapping-row input {
+      flex: 1;
+      width: auto;
+      font-size: 16px;          /* 同上 */
+      padding: 8px 10px;
+    }
+    .btn-add { padding: 8px 14px; font-size: 13px; }
+    .btn-remove { font-size: 20px; padding: 0 6px; }
+
+    .options-bar { padding: 12px; gap: 10px; }
+    .seg button { padding: 8px 12px; }
+    .opt-divider { display: none; }
+    .opt-hint { flex-basis: 100%; }
+
+    .actions { gap: 8px; }
+    .btn-run { flex: 1 1 auto; min-height: 44px; }
+    .btn-copy, .btn-ghost { min-height: 44px; }
+    .status { flex-basis: 100%; margin-left: 0; }
+  }
+
+  @media (max-width: 380px) {
+    .seg button { padding: 8px 9px; font-size: 12px; }
+  }
 </style>
 </head>
 <body>
 
-<div style="max-width:1100px;margin:0 auto 16px;">
-  <h1>聊天整理 ✦</h1>
+<div class="topbar">
+  <div class="brand">
+    <h1>聊天整理 ✦</h1>
+    <span class="version" id="versionTag">v1.2.0</span>
+  </div>
+  <div class="seg theme-seg" id="themeSeg" role="group" aria-label="主题模式">
+    <button type="button" data-theme="auto" title="跟随系统">◐ 自动</button>
+    <button type="button" data-theme="light" title="日间模式">☀ 日间</button>
+    <button type="button" data-theme="dark" title="夜间模式">☾ 夜间</button>
+  </div>
 </div>
 
-<div class="mapping-section">
-  <div class="mapping-header">
-    名称替换
-    <span style="font-weight:400;color:#bbb;font-size:11px;letter-spacing:0;">自动识别 · 留空则保持原名</span>
-  </div>
-  <div class="mapping-rows" id="mappingRows"></div>
-  <button class="btn-add" onclick="addMappingRow()">＋ 添加</button>
-</div>
+<div class="wrap">
 
-<div class="options-bar">
-  <span class="opt-label">输出格式</span>
-  <div class="seg" id="mdSeg">
-    <button data-md="on" class="active">Markdown</button>
-    <button data-md="off">纯文本</button>
-  </div>
-  <span style="color:var(--border);font-size:13px;margin:0 4px;">│</span>
-  <span class="opt-label">连续合并</span>
-  <div class="seg" id="mergeSeg">
-    <button data-mode="slash" class="active">加 /</button>
-    <button data-mode="space">加空格</button>
-    <button data-mode="period">加句号</button>
-    <button data-mode="none">不合并</button>
-  </div>
-  <span class="opt-hint">同一人连续发言时如何拼接（含图片的消息永不合并）</span>
-</div>
-
-<div class="layout">
-  <div class="panel">
-    <div class="panel-header">
-      原始聊天记录
-      <span id="detectStatus" style="font-weight:400;color:#bbb;font-size:11px;letter-spacing:0;"></span>
+  <section class="mapping-section">
+    <div class="mapping-header">
+      名称替换
+      <span class="tip">自动识别 · 留空则保持原名</span>
     </div>
-    <textarea id="input" placeholder="粘贴 QQ 聊天记录……" oninput="autoDetect()"></textarea>
-  </div>
-  <div class="panel">
-    <div class="panel-header">整理结果（Markdown）</div>
-    <textarea id="output" readonly placeholder="处理后的内容会出现在这里"></textarea>
-  </div>
-</div>
+    <div class="mapping-rows" id="mappingRows"></div>
+    <button class="btn-add" id="addMappingBtn" type="button">＋ 添加</button>
+  </section>
 
-<div class="actions">
-  <button class="btn-run" onclick="run()">整理</button>
-  <button class="btn-copy" id="copyBtn" onclick="copyOutput()">复制结果</button>
-  <button class="btn-copy" onclick="clearAll()" style="color:var(--text-dim);">清空</button>
-  <span class="status" id="statusMsg"></span>
+  <section class="options-bar">
+    <span class="opt-label">输出格式</span>
+    <div class="seg" id="mdSeg">
+      <button type="button" data-md="on" class="active">Markdown</button>
+      <button type="button" data-md="off">纯文本</button>
+    </div>
+    <span class="opt-divider">│</span>
+    <span class="opt-label">连续合并</span>
+    <div class="seg" id="mergeSeg">
+      <button type="button" data-mode="slash" class="active">加 /</button>
+      <button type="button" data-mode="space">加空格</button>
+      <button type="button" data-mode="period">加句号</button>
+      <button type="button" data-mode="none">不合并</button>
+    </div>
+    <span class="opt-hint">同一人连续发言时如何拼接（含图片的消息永不合并）</span>
+  </section>
+
+  <div class="layout">
+    <div class="panel">
+      <div class="panel-header">
+        <span>原始聊天记录</span>
+        <span class="panel-hint" id="detectStatus"></span>
+      </div>
+      <textarea id="input" placeholder="粘贴 QQ 聊天记录……"></textarea>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <span id="outTitle">整理结果（Markdown）</span>
+      </div>
+      <textarea id="output" readonly placeholder="处理后的内容会出现在这里"></textarea>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button class="btn-run" id="runBtn" type="button">整理</button>
+    <button class="btn-copy" id="copyBtn" type="button">复制结果</button>
+    <button class="btn-copy" id="downloadBtn" type="button">下载文件</button>
+    <button class="btn-ghost" id="clearBtn" type="button">清空</button>
+    <span class="status" id="statusMsg"></span>
+  </div>
+
 </div>
 
 <script>
-// ============ 名称映射 ============
-let mappings = [];
-let detectedNames = new Set();
+(function () {
+  'use strict';
 
-function renderMappings() {
-  const container = document.getElementById('mappingRows');
-  container.innerHTML = '';
-  if (mappings.length === 0) {
-    container.innerHTML = '<div style="font-size:12px;color:#bbb;padding:2px 0;">粘贴聊天后自动识别名称，或手动添加</div>';
-    return;
+  /* ================================================================
+   * 版本
+   * ================================================================ */
+  const VERSION = '1.2.0';
+  document.getElementById('versionTag').textContent = 'v' + VERSION;
+
+  /* ================================================================
+   * 安全存储（隐私模式 / 禁用 localStorage 时不报错）
+   * ================================================================ */
+  const store = {
+    get(key, fallback) {
+      try {
+        const v = localStorage.getItem(key);
+        return v === null ? fallback : v;
+      } catch (e) { return fallback; }
+    },
+    set(key, value) {
+      try { localStorage.setItem(key, value); } catch (e) { /* 忽略 */ }
+    }
+  };
+
+  const THEME_KEY = 'chatfmt.theme';
+  const MAP_KEY   = 'chatfmt.mappings';
+
+  /* ================================================================
+   * DOM 引用
+   * ================================================================ */
+  const inputEl        = document.getElementById('input');
+  const outputEl       = document.getElementById('output');
+  const outTitleEl     = document.getElementById('outTitle');
+  const detectStatusEl = document.getElementById('detectStatus');
+  const statusEl       = document.getElementById('statusMsg');
+  const mappingRowsEl  = document.getElementById('mappingRows');
+  const themeSeg       = document.getElementById('themeSeg');
+  const mdSeg          = document.getElementById('mdSeg');
+  const mergeSeg       = document.getElementById('mergeSeg');
+  const copyBtn        = document.getElementById('copyBtn');
+
+  /* ================================================================
+   * 主题：自动 / 日间 / 夜间
+   * ================================================================ */
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  let themePref = store.get(THEME_KEY, 'auto');
+  if (!['auto', 'light', 'dark'].includes(themePref)) themePref = 'auto';
+
+  const THEME_COLOR = { light: '#f7f5f2', dark: '#191918' };
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+
+  function applyTheme() {
+    const actual = themePref === 'auto'
+      ? (darkQuery.matches ? 'dark' : 'light')
+      : themePref;
+
+    document.documentElement.dataset.theme = actual;
+
+    if (themeMeta) themeMeta.setAttribute('content', THEME_COLOR[actual]);
+
+    themeSeg.querySelectorAll('button').forEach(function (b) {
+      b.classList.toggle('active', b.dataset.theme === themePref);
+    });
   }
-  mappings.forEach((m, i) => {
-    const row = document.createElement('div');
-    row.className = 'mapping-row';
-    row.innerHTML =
-      '<input type="text" value="' + esc(m.from) + '" placeholder="原网名" oninput="mappings[' + i + '].from=this.value" />' +
-      '<span class="arrow">→</span>' +
-      '<input type="text" value="' + esc(m.to) + '" placeholder="改成" oninput="mappings[' + i + '].to=this.value" />' +
-      '<button class="btn-remove" onclick="removeMapping(' + i + ')" title="删除">×</button>';
-    container.appendChild(row);
+
+  themeSeg.addEventListener('click', function (e) {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    themePref = btn.dataset.theme;
+    store.set(THEME_KEY, themePref);
+    applyTheme();
   });
-}
 
-function esc(s) { return (s || '').replace(/"/g, '&quot;'); }
-
-function addMappingRow() {
-  mappings.push({ from: '', to: '' });
-  renderMappings();
-}
-
-function removeMapping(i) {
-  mappings.splice(i, 1);
-  renderMappings();
-}
-
-// ============ 自动检测名称 ============
-// 电脑端：名字 HH:MM:SS
-// 手机端：名字: MM-DD HH:MM:SS
-const SPEAKER_RE_PC     = /^(.+?)\s+\d{1,2}:\d{2}:\d{2}\s*$/;
-const SPEAKER_RE_MOBILE = /^(.+?):\s+\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2}\s*$/;
-
-function matchSpeaker(line) {
-  // 先试手机端（更具体），再试电脑端，避免电脑端正则误吞手机端格式
-  let m = line.match(SPEAKER_RE_MOBILE);
-  if (m) return m[1].trim();
-  m = line.match(SPEAKER_RE_PC);
-  if (m) return m[1].trim();
-  return null;
-}
-
-function autoDetect() {
-  const text = document.getElementById('input').value;
-  const lines = text.split('\n');
-  const found = new Set();
-  for (const line of lines) {
-    const name = matchSpeaker(line.trim());
-    if (name) found.add(name);
+  // 系统主题变化时，「自动」模式实时跟随
+  const onSystemThemeChange = function () {
+    if (themePref === 'auto') applyTheme();
+  };
+  if (darkQuery.addEventListener) {
+    darkQuery.addEventListener('change', onSystemThemeChange);
+  } else if (darkQuery.addListener) {
+    darkQuery.addListener(onSystemThemeChange);
   }
-  let added = 0;
-  for (const name of found) {
-    if (!detectedNames.has(name) && !mappings.find(m => m.from === name)) {
-      mappings.push({ from: name, to: '' });
-      added++;
+
+  /* ================================================================
+   * 名称映射
+   * ================================================================ */
+  let mappings = [];
+  let detectedNames = new Set();
+
+  (function loadMappings() {
+    try {
+      const parsed = JSON.parse(store.get(MAP_KEY, '[]'));
+      if (Array.isArray(parsed)) {
+        mappings = parsed.filter(function (m) {
+          return m && typeof m.from === 'string' && typeof m.to === 'string';
+        });
+      }
+    } catch (e) { mappings = []; }
+  })();
+
+  function saveMappings() {
+    store.set(MAP_KEY, JSON.stringify(mappings));
+  }
+
+  function renderMappings() {
+    mappingRowsEl.textContent = '';
+
+    if (mappings.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mapping-empty';
+      empty.textContent = '粘贴聊天后自动识别名称，或手动添加';
+      mappingRowsEl.appendChild(empty);
+      return;
     }
-    detectedNames.add(name);
+
+    mappings.forEach(function (m, i) {
+      const row = document.createElement('div');
+      row.className = 'mapping-row';
+
+      const fromInput = document.createElement('input');
+      fromInput.type = 'text';
+      fromInput.placeholder = '原网名';
+      fromInput.value = m.from;
+      fromInput.dataset.field = 'from';
+      fromInput.dataset.index = i;
+      fromInput.setAttribute('aria-label', '原网名');
+
+      const arrow = document.createElement('span');
+      arrow.className = 'arrow';
+      arrow.textContent = '→';
+
+      const toInput = document.createElement('input');
+      toInput.type = 'text';
+      toInput.placeholder = '改成';
+      toInput.value = m.to;
+      toInput.dataset.field = 'to';
+      toInput.dataset.index = i;
+      toInput.setAttribute('aria-label', '替换为');
+
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'btn-remove';
+      del.textContent = '×';
+      del.title = '删除';
+      del.dataset.del = i;
+
+      row.append(fromInput, arrow, toInput, del);
+      mappingRowsEl.appendChild(row);
+    });
   }
-  if (added > 0) renderMappings();
-  document.getElementById('detectStatus').textContent =
-    found.size ? '检测到 ' + found.size + ' 个名称' : '';
-}
 
-// ============ MD 模式开关 ============
-let mdMode = true;
-document.getElementById('mdSeg').addEventListener('click', e => {
-  if (e.target.tagName !== 'BUTTON') return;
-  mdMode = e.target.dataset.md === 'on';
-  document.querySelectorAll('#mdSeg button').forEach(b => b.classList.remove('active'));
-  e.target.classList.add('active');
-});
+  // 输入时只更新数据，不重绘 —— 保住输入焦点
+  mappingRowsEl.addEventListener('input', function (e) {
+    const input = e.target.closest('input[data-field]');
+    if (!input) return;
+    const i = Number(input.dataset.index);
+    if (!mappings[i]) return;
+    mappings[i][input.dataset.field] = input.value;
+    saveMappings();
+  });
 
-// ============ 合并模式开关 ============
-let mergeMode = 'slash';
-document.getElementById('mergeSeg').addEventListener('click', e => {
-  if (e.target.tagName !== 'BUTTON') return;
-  mergeMode = e.target.dataset.mode;
-  document.querySelectorAll('#mergeSeg button').forEach(b => b.classList.remove('active'));
-  e.target.classList.add('active');
-});
+  mappingRowsEl.addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-del]');
+    if (!btn) return;
+    mappings.splice(Number(btn.dataset.del), 1);
+    renderMappings();
+    saveMappings();
+  });
 
-// ============ 核心处理 ============
-function buildNameMap() {
-  const map = {};
-  for (const { from, to } of mappings) {
-    if (from.trim()) map[from.trim()] = to.trim() || from.trim();
+  document.getElementById('addMappingBtn').addEventListener('click', function () {
+    mappings.push({ from: '', to: '' });
+    renderMappings();
+    saveMappings();
+    const inputs = mappingRowsEl.querySelectorAll('input[data-field="from"]');
+    if (inputs.length) inputs[inputs.length - 1].focus();
+  });
+
+  /* ================================================================
+   * 发言人识别
+   *   电脑端：名字 HH:MM:SS
+   *   手机端：名字: MM-DD HH:MM:SS
+   * ================================================================ */
+  const SPEAKER_RE_PC     = /^(.+?)\s+\d{1,2}:\d{2}:\d{2}\s*$/;
+  const SPEAKER_RE_MOBILE = /^(.+?):\s+\d{2}-\d{2}\s+\d{1,2}:\d{2}:\d{2}\s*$/;
+
+  function matchSpeaker(line) {
+    let m = line.match(SPEAKER_RE_MOBILE);
+    if (m) return m[1].trim();
+    m = line.match(SPEAKER_RE_PC);
+    if (m) return m[1].trim();
+    return null;
   }
-  return map;
-}
 
-const UNSUPPORTED_RE = /\[不支持的元素类型\]/g;
-// 孤立时间戳行：只有 HH:MM:SS，没有名字前缀
-const ORPHAN_TIME_RE = /^\d{1,2}:\d{2}:\d{2}\s*$/;
+  function autoDetect() {
+    const lines = inputEl.value.split('\n');
+    const found = new Set();
 
-function run() {
-  const raw = document.getElementById('input').value.replace(/\r/g, '');
-  if (!raw.trim()) { setStatus('请先粘贴聊天内容'); return; }
+    for (let i = 0; i < lines.length; i++) {
+      const name = matchSpeaker(lines[i].trim());
+      if (name) found.add(name);
+    }
 
-  const nameMap = buildNameMap();
-  const lines = raw.split('\n');
+    let added = 0;
+    found.forEach(function (name) {
+      const exists = mappings.some(function (m) { return m.from === name; });
+      if (!detectedNames.has(name) && !exists) {
+        mappings.push({ from: name, to: '' });
+        added++;
+      }
+      detectedNames.add(name);
+    });
 
-  // ---- Step 1: 解析为结构化消息 ----
-  // 规则：遇到「名字 时间戳」行开启一条新消息，
-  // 之后所有行都属于这条消息的内容，直到下一个「名字 时间戳」行。
-  // 孤立时间戳行（只有时间没有名字，QQ复制bug）→ 开启一条【?】消息。
-  const messages = [];
-  let current = null;
-  let hasOrphan = false;
+    if (added > 0) {
+      renderMappings();
+      saveMappings();
+    }
 
-  for (const rawLine of lines) {
-    const line = rawLine.replace(/\s+$/, '');
-    const rawSpeaker = matchSpeaker(line.trim());
-    const isOrphanTime = !rawSpeaker && ORPHAN_TIME_RE.test(line.trim());
+    detectStatusEl.textContent = found.size ? '检测到 ' + found.size + ' 个名称' : '';
+  }
 
-    if (rawSpeaker) {
-      if (current) messages.push(current);
-      current = { speaker: nameMap[rawSpeaker] || rawSpeaker, lines: [], orphan: false };
-    } else if (isOrphanTime) {
-      if (current) messages.push(current);
-      current = { speaker: '【?】', lines: [], orphan: true };
-      hasOrphan = true;
-    } else if (current) {
-      if (line.trim() !== '') current.lines.push(line.trim());
+  let detectTimer = null;
+  inputEl.addEventListener('input', function () {
+    clearTimeout(detectTimer);
+    detectTimer = setTimeout(autoDetect, 120);
+  });
+
+  /* ================================================================
+   * 选项
+   * ================================================================ */
+  let mdMode = true;
+  let mergeMode = 'slash';
+
+  function bindSeg(el, onPick) {
+    el.addEventListener('click', function (e) {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      el.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
+      btn.classList.add('active');
+      onPick(btn);
+    });
+  }
+
+  bindSeg(mdSeg, function (btn) {
+    mdMode = btn.dataset.md === 'on';
+    outTitleEl.textContent = mdMode ? '整理结果（Markdown）' : '整理结果（纯文本）';
+    if (outputEl.value) run();
+  });
+
+  bindSeg(mergeSeg, function (btn) {
+    mergeMode = btn.dataset.mode;
+    if (outputEl.value) run();
+  });
+
+  /* ================================================================
+   * 核心处理
+   * ================================================================ */
+  const UNSUPPORTED_RE = /\[不支持的元素类型\]/g;
+  const ORPHAN_TIME_RE = /^\d{1,2}:\d{2}:\d{2}\s*$/;
+
+  function buildNameMap() {
+    const map = {};
+    mappings.forEach(function (m) {
+      const from = m.from.trim();
+      if (from) map[from] = m.to.trim() || from;
+    });
+    return map;
+  }
+
+  function run() {
+    const raw = inputEl.value.replace(/\r/g, '');
+    if (!raw.trim()) {
+      setStatus('请先粘贴聊天内容');
+      return;
+    }
+
+    const nameMap = buildNameMap();
+    const lines = raw.split('\n');
+
+    /* ---- Step 1: 解析为结构化消息 ---- */
+    const messages = [];
+    let current = null;
+    let hasOrphan = false;
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].replace(/\s+$/, '');
+      const trimmed = line.trim();
+      const rawSpeaker = matchSpeaker(trimmed);
+      const isOrphanTime = !rawSpeaker && ORPHAN_TIME_RE.test(trimmed);
+
+      if (rawSpeaker) {
+        if (current) messages.push(current);
+        current = {
+          speaker: nameMap[rawSpeaker] || rawSpeaker,
+          lines: [],
+          orphan: false
+        };
+      } else if (isOrphanTime) {
+        if (current) messages.push(current);
+        current = { speaker: '【?】', lines: [], orphan: true };
+        hasOrphan = true;
+      } else if (current && trimmed !== '') {
+        current.lines.push(trimmed);
+      }
+    }
+    if (current) messages.push(current);
+
+    if (messages.length === 0) {
+      outputEl.value = '';
+      setStatus('未识别到聊天记录 · 需要「名字 + 时间戳」格式', true);
+      return;
+    }
+
+    /* ---- Step 2: 清理内容 ---- */
+    const cleaned = [];
+    messages.forEach(function (msg) {
+      const newLines = msg.lines
+        .map(function (l) { return l.replace(UNSUPPORTED_RE, '').trim(); })
+        .filter(function (l) { return l !== ''; });
+
+      if (newLines.length > 0) {
+        cleaned.push({ speaker: msg.speaker, lines: newLines });
+      }
+    });
+
+    cleaned.forEach(function (msg) {
+      msg.hasImage  = msg.lines.some(function (l) { return l.indexOf('[图片]') !== -1; });
+      msg.multiline = msg.lines.length > 1;
+    });
+
+    /* ---- Step 3: 合并同一发言人连续消息 ---- */
+    const merged = [];
+    cleaned.forEach(function (msg) {
+      const last = merged[merged.length - 1];
+      const canMergeThis = !msg.hasImage && !msg.multiline && mergeMode !== 'none';
+      const canMergeLast = last && !last.hasImage && !last.multiline;
+
+      if (last && last.speaker === msg.speaker && canMergeThis && canMergeLast) {
+        last.lines[0] = joinByMode(last.lines[0], msg.lines[0]);
+      } else {
+        merged.push({
+          speaker: msg.speaker,
+          lines: msg.lines.slice(),
+          hasImage: msg.hasImage,
+          multiline: msg.multiline
+        });
+      }
+    });
+
+    /* ---- Step 4: 格式化输出 ---- */
+    const out = [];
+    for (let i = 0; i < merged.length; i++) {
+      const msg = merged[i];
+      const usedQuote = mdMode && msg.lines.length > 1;
+      const speakerPrefix = mdMode
+        ? '**' + msg.speaker + '**：'
+        : msg.speaker + '：';
+
+      out.push(speakerPrefix + msg.lines[0]);
+
+      for (let j = 1; j < msg.lines.length; j++) {
+        out.push((mdMode ? '> ' : '') + msg.lines[j]);
+      }
+
+      if (usedQuote && i < merged.length - 1) out.push('');
+    }
+
+    const result = out.join('\n');
+    outputEl.value = result;
+
+    const charCount = result.replace(/\s/g, '').length;
+    let status = '完成 · ' + merged.length + ' 条 · ' + charCount + ' 字';
+    if (hasOrphan) status += ' · ⚠️ 有发言人缺失，已标记为【?】';
+    setStatus(status, hasOrphan);
+  }
+
+  function joinByMode(prev, cur) {
+    switch (mergeMode) {
+      case 'slash':
+        return prev + ' / ' + cur;
+      case 'space':
+        return prev + ' ' + cur;
+      case 'period': {
+        const endsPunct = /[。！？……!?.~～、，,]$/.test(prev);
+        return (endsPunct ? prev : prev + '。') + cur;
+      }
+      default:
+        return prev + ' / ' + cur;
     }
   }
-  if (current) messages.push(current);
 
-  // ---- Step 2: 清理内容 ----
-  // 删除 [不支持的元素类型]，保留 [图片]
-  const cleaned = [];
-  for (const msg of messages) {
-    const newLines = msg.lines
-      .map(l => l.replace(UNSUPPORTED_RE, '').trim())
-      .filter(l => l !== '');
-    if (newLines.length > 0) {
-      cleaned.push({ speaker: msg.speaker, lines: newLines });
-    }
+  function setStatus(msg, isWarn) {
+    statusEl.textContent = msg;
+    statusEl.classList.toggle('warn', !!isWarn);
   }
 
-  // 标记每条消息是否含图片（含图片的不参与合并）
-  for (const msg of cleaned) {
-    msg.hasImage = msg.lines.some(l => l.includes('[图片]'));
-    msg.multiline = msg.lines.length > 1;
-  }
+  /* ================================================================
+   * 复制 / 下载 / 清空
+   * ================================================================ */
+  function copyOutput() {
+    const text = outputEl.value;
+    if (!text) { setStatus('还没有可复制的结果'); return; }
 
-  // ---- Step 3: 合并同一发言人连续消息 ----
-  // 仅合并「单行、无图片」的消息；多行或含图片的消息独立成块。
-  const merged = [];
-  for (const msg of cleaned) {
-    const last = merged[merged.length - 1];
-    const canMergeThis = !msg.hasImage && !msg.multiline && mergeMode !== 'none';
-    const canMergeLast = last && !last.hasImage && !last.multiline;
+    const done = function () {
+      copyBtn.textContent = '已复制 ✓';
+      copyBtn.classList.add('copied');
+      setTimeout(function () {
+        copyBtn.textContent = '复制结果';
+        copyBtn.classList.remove('copied');
+      }, 1800);
+    };
 
-    if (last && last.speaker === msg.speaker && canMergeThis && canMergeLast) {
-      // 合并到上一条的内容行（两者都是单行）
-      const prev = last.lines[0];
-      const cur = msg.lines[0];
-      last.lines[0] = joinByMode(prev, cur);
-    } else {
-      merged.push({
-        speaker: msg.speaker,
-        lines: msg.lines.slice(),
-        hasImage: msg.hasImage,
-        multiline: msg.multiline
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(function () {
+        outputEl.select();
+        document.execCommand('copy');
+        done();
       });
+    } else {
+      outputEl.select();
+      document.execCommand('copy');
+      done();
     }
   }
 
-  // ---- Step 4: 格式化输出 ----
-  // MD模式：**名字**：首行，后续行 > 引用，引用块后补空行
-  // 纯文本模式：名字：首行，后续行直接换行，不加任何 md 语法
-  const out = [];
-  for (let i = 0; i < merged.length; i++) {
-    const msg = merged[i];
-    const usedQuote = mdMode && msg.lines.length > 1;
-    const speakerPrefix = mdMode
-      ? '**' + msg.speaker + '**：'
-      : msg.speaker + '：';
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
-    out.push(speakerPrefix + msg.lines[0]);
-    for (let j = 1; j < msg.lines.length; j++) {
-      out.push((mdMode ? '> ' : '') + msg.lines[j]);
-    }
-    if (usedQuote && i < merged.length - 1) {
-      out.push('');
-    }
+  function downloadOutput() {
+    const text = outputEl.value;
+    if (!text) { setStatus('还没有可导出的结果'); return; }
+
+    const now = new Date();
+    const stamp = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) +
+                  '-' + pad(now.getHours()) + pad(now.getMinutes());
+    const ext = mdMode ? 'md' : 'txt';
+
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = '聊天整理-' + stamp + '.' + ext;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  document.getElementById('output').value = out.join('\n');
-  if (hasOrphan) {
-    setStatus('完成，共 ' + merged.length + ' 条 · ⚠️ 有发言人缺失，已标记为【?】');
-  } else {
-    setStatus('完成，共 ' + merged.length + ' 条');
+  function clearAll() {
+    inputEl.value = '';
+    outputEl.value = '';
+    mappings = [];
+    detectedNames = new Set();
+    renderMappings();
+    saveMappings();
+    setStatus('');
+    detectStatusEl.textContent = '';
+    inputEl.focus();
   }
-}
 
-function joinByMode(prev, cur) {
-  switch (mergeMode) {
-    case 'slash':  return prev + ' / ' + cur;
-    case 'space':  return prev + ' ' + cur;
-    case 'period': {
-      const endsPunct = /[。！？……!?.~～、，,]$/.test(prev);
-      return (endsPunct ? prev : prev + '。') + cur;
+  /* ================================================================
+   * 事件绑定
+   * ================================================================ */
+  document.getElementById('runBtn').addEventListener('click', run);
+  copyBtn.addEventListener('click', copyOutput);
+  document.getElementById('downloadBtn').addEventListener('click', downloadOutput);
+  document.getElementById('clearBtn').addEventListener('click', clearAll);
+
+  // Ctrl / Cmd + Enter 直接整理
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      run();
     }
-    default:       return prev + ' / ' + cur;
-  }
-}
-
-// ============ 复制 ============
-function copyOutput() {
-  const text = document.getElementById('output').value;
-  if (!text) return;
-  navigator.clipboard.writeText(text).then(() => {
-    const btn = document.getElementById('copyBtn');
-    btn.textContent = '已复制 ✓';
-    btn.classList.add('copied');
-    setTimeout(() => {
-      btn.textContent = '复制结果';
-      btn.classList.remove('copied');
-    }, 1800);
   });
-}
 
-function clearAll() {
-  document.getElementById('input').value = '';
-  document.getElementById('output').value = '';
-  mappings = [];
-  detectedNames = new Set();
+  /* ================================================================
+   * 初始化
+   * ================================================================ */
+  applyTheme();
   renderMappings();
-  setStatus('');
-  document.getElementById('detectStatus').textContent = '';
-}
-
-function setStatus(msg) { document.getElementById('statusMsg').textContent = msg; }
-
-renderMappings();
+})();
 </script>
 </body>
 </html>
