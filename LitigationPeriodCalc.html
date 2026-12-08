@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>诉讼期间计算器 v1.1.0</title>
+<title>诉讼期间计算器 v1.2.0</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:#f2f4f7;color:#1f2937;font-size:16px;line-height:1.6;-webkit-text-size-adjust:100%}
@@ -16,14 +16,17 @@ h1{font-size:20px;margin:0 0 4px}
 label{display:block;font-size:14px;font-weight:600;margin-bottom:8px;color:#374151}
 input[type=date],input[type=number],select,textarea{width:100%;padding:12px;border:1px solid #d1d5db;border-radius:10px;font-size:16px;background:#fff;color:#111827;font-family:inherit}
 input:focus,select:focus,textarea:focus{outline:none;border-color:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
-.hint{font-size:12px;color:#9ca3af;margin-top:6px}
+.hint{font-size:12px;color:#9ca3af;margin-top:6px;line-height:1.5}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
-.chips button{flex:1;min-width:60px;padding:11px 6px;border:1px solid #d1d5db;background:#fff;border-radius:10px;font-size:15px;color:#374151;cursor:pointer;font-family:inherit}
+.chips button{flex:1 1 0;min-width:62px;padding:11px 4px;border:1px solid #d1d5db;background:#fff;border-radius:10px;font-size:14px;color:#374151;cursor:pointer;font-family:inherit}
 .chips button.active{background:#2563eb;border-color:#2563eb;color:#fff;font-weight:600}
+.method{display:flex;gap:8px;margin-top:10px}
+.method button{flex:1;padding:8px;border:1px solid #d1d5db;background:#fff;border-radius:8px;font-size:14px;color:#6b7280;cursor:pointer;font-family:inherit}
+.method button.active{background:#eff6ff;border-color:#93c5fd;color:#1d4ed8;font-weight:600}
 .custom{display:flex;gap:8px;margin-top:10px}
 .custom input{flex:1}
 .custom select{width:110px;flex:none}
-.banner{padding:12px 14px;border-radius:10px;font-weight:600;font-size:15px;margin-bottom:16px}
+.banner{padding:12px 14px;border-radius:10px;font-weight:600;font-size:15px;margin-bottom:16px;line-height:1.5}
 .banner.ok{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
 .banner.bad{background:#fef2f2;color:#b91c1c;border:1px solid #fecaca}
 .banner.warn{background:#fffbeb;color:#b45309;border:1px solid #fde68a}
@@ -36,6 +39,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:#2563eb;box-sh
 .rows dt{color:#6b7280;white-space:nowrap}
 .rows dd{margin:0;text-align:right;font-weight:500;word-break:break-all}
 .rows dd .tag{display:inline-block;font-size:12px;padding:1px 6px;border-radius:5px;background:#f3f4f6;color:#6b7280;margin-left:4px;vertical-align:1px}
+.skip-row{grid-column:1/-1;font-size:12.5px;color:#9ca3af;text-align:right;margin-top:-2px;line-height:1.6}
 .reset{width:100%;padding:14px;border:1px solid #d1d5db;background:#fff;border-radius:12px;font-size:16px;color:#374151;cursor:pointer;font-family:inherit;margin-bottom:14px}
 .reset:active{background:#f3f4f6}
 details summary{cursor:pointer;font-weight:600;font-size:15px;color:#374151;list-style:none}
@@ -58,19 +62,24 @@ details[open] summary::after{content:"▴"}
 <body>
 <div class="wrap">
   <h1>诉讼期间计算器</h1>
-  <p class="sub">次日起算 · 末日遇周六日/法定节假日顺延至工作日 · v1.1.0</p>
+  <p class="sub">次日起算 · 末日遇周六日/法定节假日顺延至工作日 · v1.2.0</p>
 
   <div id="yearWarn" class="year-warn" hidden></div>
 
   <section class="card">
     <div class="field">
-      <label for="dateA">文书发出日（A）</label>
+      <label for="dateA">期间起算基准日（A）</label>
       <input type="date" id="dateA">
+      <div class="hint">填当事人实际收到文书的日期（送达日 / 收到日），勿填文书落款日或法院寄出日</div>
     </div>
     <div class="field">
-      <label for="dateB">当事人提交日（B）</label>
+      <label for="dateB">当事人文书交付日（B）</label>
       <input type="date" id="dateB">
-      <div class="hint">可留空，仅计算届满日</div>
+      <div class="method" id="methodChips">
+        <button type="button" data-method="onsite" class="active">现场提交</button>
+        <button type="button" data-method="mail">邮寄提交</button>
+      </div>
+      <div class="hint" id="hintB">填当事人实际递交文书的日期</div>
     </div>
     <div class="field">
       <label>期间</label>
@@ -78,6 +87,7 @@ details[open] summary::after{content:"▴"}
         <button type="button" data-days="10">10 日</button>
         <button type="button" data-days="15" class="active">15 日</button>
         <button type="button" data-days="30">30 日</button>
+        <button type="button" data-months="3">3 个月</button>
         <button type="button" data-custom="1">自定义</button>
       </div>
       <div class="custom" id="customBox" hidden>
@@ -98,11 +108,12 @@ details[open] summary::after{content:"▴"}
     <summary>计算规则说明</summary>
     <div class="detail-body">
       <ol>
-        <li><b>起算</b>：文书发出日（A）当日不计入，自次日起算（《民法典》第 201 条）。</li>
+        <li><b>起算</b>：期间起算基准日（当事人实际收到文书的送达日 / 收到日）当日不计入，自次日起算（《民法典》第 201 条）。</li>
         <li><b>主口径届满日</b>：按日 = A + N 天；按月 = A 的对应日，无对应日取当月最后一日。</li>
-        <li><b>宽松口径届满日</b>：从次日起完整数 N 天，即主口径名义届满日再加 1 天（A + N + 1），单独顺延。</li>
+        <li><b>宽松口径届满日</b>：从次日起完整数 N 天，即主口径名义届满日再加 1 天，单独顺延。<b>仅作口径复核参考，非法律依据。</b></li>
         <li><b>顺延</b>：届满日为周六、周日或法定节假日时，顺延至其后第一个工作日，可连锁顺延；调休上班的周六日视为工作日。</li>
-        <li><b>判定</b>：B ≤ C 未超期；B = C 提示人工复核；主口径已超期但未超过宽松口径时提示可能超期、人工复核；超过宽松口径为超期；B &lt; A 提示日期可能有误。</li>
+        <li><b>邮寄</b>：期间不包括在途时间，在期满前交邮的不算过期，交付日（B）应填交邮日（邮戳日）。</li>
+        <li><b>判定</b>：B &lt; C 未超期；B = C 提示核实提交时间；主口径已超期但未超过宽松口径时提示人工复核；超过宽松口径为超期；B &lt; A 提示日期可能有误。</li>
       </ol>
       <p class="tip">本工具结果仅供参考，最终以法律规定及案件实际情况为准。</p>
     </div>
@@ -124,11 +135,11 @@ details[open] summary::after{content:"▴"}
     </div>
   </details>
 
-  <p class="foot">数据本地保存，不上传任何服务器 · v1.1.0</p>
+  <p class="foot">数据本地保存，不上传任何服务器 · v1.2.0</p>
 </div>
 
 <script>
-/* ================= 内置节假日数据（v1.1.0，2023–2027） ================= */
+/* ================= 内置节假日数据（v1.2.0，2023–2027） ================= */
 const BUILTIN_HOLIDAYS = {
   "2022-12-31":"元旦","2023-01-01":"元旦","2023-01-02":"元旦",
   "2023-01-21":"春节","2023-01-22":"春节","2023-01-23":"春节","2023-01-24":"春节",
@@ -204,6 +215,7 @@ function parseDate(str){
 function fmt(d){
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+function fmtMD(d){ return String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function addDays(d,n){ const x=new Date(d); x.setDate(x.getDate()+n); return x; }
 function diffDays(a,b){ return Math.round((new Date(b.getFullYear(),b.getMonth(),b.getDate()) - new Date(a.getFullYear(),a.getMonth(),a.getDate()))/86400000); }
 function addMonths(d,m){
@@ -255,31 +267,55 @@ function reasonOf(d){
 function postpone(nominal){
   let d = new Date(nominal);
   const skipped = [];
-  while(isRestDay(d) && skipped.length < 60){
-    skipped.push({date:fmt(d), reason:reasonOf(d)});
+  while(isRestDay(d) && skipped.length < 365){
+    skipped.push({date:fmt(d), reason:reasonOf(d), name: holidayMap[fmt(d)] || '周末'});
     d = addDays(d,1);
   }
   return {date:d, skipped};
 }
+/* 把跳过的日期压缩成"10-05~10-07 国庆（3 天）、10-08 周末（1 天）" */
+function summarizeSkipped(skipped){
+  if(!skipped.length) return '';
+  const groups = [];
+  skipped.forEach(item=>{
+    const last = groups[groups.length-1];
+    if(last && last.name === item.name){
+      last.end = item.date;
+      last.count++;
+    }else{
+      groups.push({name:item.name, start:item.date, end:item.date, count:1});
+    }
+  });
+  return groups.map(g=>{
+    const range = g.start === g.end
+      ? fmtMD(parseDate(g.start))
+      : fmtMD(parseDate(g.start)) + '~' + fmtMD(parseDate(g.end));
+    return range + ' ' + g.name + '（' + g.count + ' 天）';
+  }).join('、');
+}
 
 /* ================= 计算 ================= */
-let preset = {type:'days', days:15, num:15, unit:'day'};
+let preset = {type:'preset', num:15, unit:'day'};
+let submitMethod = 'onsite';
+
+const METHOD_HINT = {
+  onsite: '填当事人实际递交文书的日期',
+  mail: '邮寄以交邮日（邮戳日）为准，在途时间不计入期间；请填交邮日期'
+};
 
 function compute(){
   const A = parseDate($('#dateA').value);
   if(!A){ render(null); $('#yearWarn').hidden = true; return; }
   const B = parseDate($('#dateB').value);
 
-  const p = preset;
   let nominal, periodLabel;
-  if(p.unit === 'day'){
-    nominal = addDays(A, p.num);
-    periodLabel = p.num + ' 日';
+  if(preset.unit === 'day'){
+    nominal = addDays(A, preset.num);
+    periodLabel = preset.num + ' 日';
   }else{
-    nominal = addMonths(A, p.num);
-    periodLabel = p.num + ' 个月';
+    nominal = addMonths(A, preset.num);
+    periodLabel = preset.num + ' 个月';
   }
-  // 宽松口径：从次日起完整数 N 天，名义届满日 = 主口径 + 1
   const nominalAlt = addDays(nominal, 1);
   const post = postpone(nominal);
   const postAlt = postpone(nominalAlt);
@@ -288,11 +324,11 @@ function compute(){
 
   let verdict;
   if(!B){
-    verdict = {type:'none', text:'未填写提交日，仅显示届满日'};
+    verdict = {type:'none', text:'未填写文书交付日，仅显示届满日'};
   }else if(B < A){
-    verdict = {type:'warn', text:'日期可能有误，请人工复核（提交日早于文书发出日）'};
+    verdict = {type:'warn', text:'日期可能有误，请人工复核（交付日早于起算基准日）'};
   }else if(+B === +C){
-    verdict = {type:'warn', text:'提交日恰为最后一日，可能超期，请人工复核'};
+    verdict = {type:'warn', text:'交付日恰为期间最后一日：如于当日 24 时前提交（邮寄以交邮日为准），则未超期，请核实提交时间及方式'};
   }else if(B < C){
     verdict = {type:'ok', text:'未超期，距最后一日还有 '+diffDays(B, C)+' 天'};
   }else if(B <= Calt){
@@ -321,15 +357,15 @@ function render(r){
 
   const {A, B, nominal, post, C, Calt, periodLabel, verdict} = r;
 
-  let postponeText, postponeTag='';
-  if(post.skipped.length === 0){
-    postponeText = '无需顺延（工作日）';
-  }else{
+  let postponeText = '无需顺延（工作日）';
+  if(post.skipped.length){
     postponeText = '顺延 ' + post.skipped.length + ' 天 → ' + fmt(C) + '（' + weekName(C) + '）';
-    postponeTag = '<span class="tag">' + reasonOf(nominal) + '</span>';
   }
+  const skipRow = post.skipped.length
+    ? '<div class="skip-row">跳过 ' + summarizeSkipped(post.skipped) + '</div>'
+    : '';
 
-  const bRow = B ? '<dt>提交日（B）</dt><dd>' + fmt(B) + '（' + weekName(B) + '）</dd>' : '';
+  const bRow = B ? '<dt>文书交付日（B）</dt><dd>' + fmt(B) + '（' + weekName(B) + '）</dd>' : '';
   const bGap = B ? '<dt>A→B 经过</dt><dd>' + diffDays(A, B) + ' 天</dd>' : '';
 
   el.innerHTML =
@@ -341,13 +377,14 @@ function render(r){
         '<div class="dl-week">' + weekName(C) + '</div>' +
       '</div>' +
       '<dl class="rows">' +
-        '<dt>文书发出日（A）</dt><dd>' + fmt(A) + '（' + weekName(A) + '）</dd>' +
+        '<dt>起算基准日（A）</dt><dd>' + fmt(A) + '（' + weekName(A) + '）</dd>' +
         bRow +
         '<dt>期间</dt><dd>' + periodLabel + '</dd>' +
         bGap +
-        '<dt>名义届满日</dt><dd>' + fmt(nominal) + '（' + weekName(nominal) + '）' + postponeTag + '</dd>' +
+        '<dt>名义届满日</dt><dd>' + fmt(nominal) + '（' + weekName(nominal) + '）</dd>' +
         '<dt>顺延情况</dt><dd>' + postponeText + '</dd>' +
-        '<dt>宽松口径届满日</dt><dd>' + fmt(Calt) + '（' + weekName(Calt) + '）</dd>' +
+        skipRow +
+        '<dt>宽松口径届满日（参考）</dt><dd>' + fmt(Calt) + '（' + weekName(Calt) + '）</dd>' +
       '</dl>' +
     '</section>';
 }
@@ -355,11 +392,15 @@ function render(r){
 /* ================= 事件绑定 ================= */
 function updateChips(){
   document.querySelectorAll('#chips button').forEach(btn=>{
+    let active = false;
     if(btn.dataset.days !== undefined){
-      btn.classList.toggle('active', preset.type==='days' && +btn.dataset.days === preset.days);
+      active = preset.type==='preset' && preset.unit==='day' && preset.num === +btn.dataset.days;
+    }else if(btn.dataset.months !== undefined){
+      active = preset.type==='preset' && preset.unit==='month' && preset.num === +btn.dataset.months;
     }else{
-      btn.classList.toggle('active', preset.type==='custom');
+      active = preset.type==='custom';
     }
+    btn.classList.toggle('active', active);
   });
   const box = $('#customBox');
   if(preset.type === 'custom'){
@@ -375,7 +416,9 @@ document.getElementById('chips').addEventListener('click', e=>{
   const btn = e.target.closest('button');
   if(!btn) return;
   if(btn.dataset.days !== undefined){
-    preset = {type:'days', days:+btn.dataset.days, num:+btn.dataset.days, unit:'day'};
+    preset = {type:'preset', num:+btn.dataset.days, unit:'day'};
+  }else if(btn.dataset.months !== undefined){
+    preset = {type:'preset', num:+btn.dataset.months, unit:'month'};
   }else{
     const num = Math.max(1, parseInt($('#numVal').value,10) || 15);
     preset = {type:'custom', num:num, unit:$('#unitVal').value};
@@ -391,13 +434,28 @@ $('#customBox').addEventListener('input', ()=>{
   compute();
 });
 
+document.getElementById('methodChips').addEventListener('click', e=>{
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  submitMethod = btn.dataset.method;
+  document.querySelectorAll('#methodChips button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.method === submitMethod);
+  });
+  $('#hintB').textContent = METHOD_HINT[submitMethod];
+});
+
 $('#dateA').addEventListener('input', compute);
 $('#dateB').addEventListener('input', compute);
 
 $('#resetBtn').addEventListener('click', ()=>{
   $('#dateA').value = '';
   $('#dateB').value = '';
-  preset = {type:'days', days:15, num:15, unit:'day'};
+  preset = {type:'preset', num:15, unit:'day'};
+  submitMethod = 'onsite';
+  document.querySelectorAll('#methodChips button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.method === 'onsite');
+  });
+  $('#hintB').textContent = METHOD_HINT.onsite;
   updateChips();
   render(null);
   $('#yearWarn').hidden = true;
@@ -444,7 +502,7 @@ $('#restoreData').addEventListener('click', ()=>{
   localStorage.removeItem(STORE_KEY);
   buildIndex({holidays:BUILTIN_HOLIDAYS, workdays:BUILTIN_WORKDAYS});
   fillTextareas();
-  $('#saveMsg').textContent = '已恢复内置数据（v1.1.0，2023–2027）。';
+  $('#saveMsg').textContent = '已恢复内置数据（v1.2.0，2023–2027）。';
   compute();
 });
 
