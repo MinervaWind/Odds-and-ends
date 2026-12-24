@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>文字剧场</title>
+<style id="css">
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 12px;cursor:pointer}
+button:hover{background:var(--soft)}
+input,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;width:100%}
+.stage{display:flex;flex-direction:column;gap:12px;height:100%;min-height:420px}
+.scene{text-align:center;border-bottom:1px solid var(--line);padding:8px 0 12px}
+.scene h2{margin:0;font-size:20px;letter-spacing:.2em;color:var(--accent)}
+.scene p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;overflow:auto}
+.card{align-self:center;border:1px dashed var(--line);border-radius:10px;padding:6px 16px;font-size:13px;color:var(--muted);text-align:center}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px;min-height:110px;cursor:pointer;user-select:none;white-space:pre-wrap}
+.who{display:block;font-weight:700;margin-bottom:2px}
+.narr{color:var(--muted)}
+.hint{border:1px dashed var(--accent);background:var(--soft);color:var(--accent);font-style:italic;text-align:center;letter-spacing:.05em}
+.figure{align-self:center;flex:0 1 240px;min-height:80px;width:min(150px,40%);border:2px solid;border-radius:14px}
+.choice{display:block;width:100%;padding:10px;background:var(--soft)}
+.bar{display:flex;gap:8px;justify-content:flex-end;font-size:13px}
+.vars{font-size:12px;color:var(--muted);white-space:pre-wrap}
+</style>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+header input[type=text]{width:12em}
+header input[type=color]{width:42px;height:34px;padding:2px}
+header label{font-size:14px;display:flex;gap:4px;align-items:center}
+header label input{width:auto}
+main{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px;height:calc(100vh - 64px)}
+section{min-height:0;display:flex;flex-direction:column;gap:8px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button.on{background:var(--soft);border-color:var(--accent)}
+#script{flex:1;resize:none;line-height:1.8;min-height:300px}
+#presets{overflow:auto;flex:1}
+.item{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;background:var(--panel)}
+.item summary{cursor:pointer;font-weight:700}
+.item label{display:block;font-size:13px;color:var(--muted);margin-top:6px}
+.item input[type=color]{width:60px;height:32px;padding:2px}
+.item label.row{display:flex;gap:6px;align-items:center}
+.item label.row input{width:auto}
+.item .tabs{margin:6px 0}
+.var{display:grid;grid-template-columns:1fr 80px auto;gap:6px;margin:4px 0}
+select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+pre{white-space:pre-wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;margin:0}
+#right{border-left:1px solid var(--line);padding-left:14px}
+#mobile{display:none}
+@media(max-width:760px){
+ main{grid-template-columns:1fr;height:auto}
+ #right{border:0;padding:0;min-height:75vh}
+ #mobile{display:flex;padding:10px 14px 0}
+ body:not(.playing) #right,body.playing #left{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+ <input type="text" id="title" placeholder="故事标题">
+ <label>主色 <input type="color" id="theme"></label>
+ <label><input type="checkbox" id="dark">深色</label>
+ <button id="export">导出 HTML</button>
+ <button id="backup">备份</button>
+ <button id="load">读取备份</button>
+ <input type="file" id="file" accept=".json" hidden>
+</header>
+<div id="mobile" class="tabs"><button data-m="0">✎ 写</button><button data-m="1">▶ 玩</button></div>
+<main>
+ <section id="left">
+  <div class="tabs"><button data-t="script" class="on">剧本</button><button data-t="presets">角色 / 场景</button><button data-t="help">写法</button></div>
+  <textarea id="script" spellcheck="false"></textarea>
+  <div id="presets" hidden></div>
+  <pre id="help" hidden># 段落名          一段剧情，从第一段开始播
+@客厅             切换场景
+@客厅：果盘翻了    同一场景，换一句描述
+阿宁：台词         角色说话
+直接打字 / 旁白：…  旁白
+暗示：…            暗示（虚线框、斜体）
+
+> 选项 -> 段落名              跳到别的段落
+> 选项 [阿宁.心情+10] -> 段落名  顺便改数值
+> 选项 [看过日记=是]            不写去向就接着往下
+[阿宁.心情-5]                  单独改数值
+-> 段落名                      直接跳转
+
+?阿宁.心情>=50     条件成立才播下面缩进的行
+  阿宁：给你留了饭。
+?否则
+  阿宁：自便。
+
+段落走到底、又没有跳转，就是结局。
+两组独立的判断之间空一行。</pre>
+ </section>
+ <section id="right">
+  <div class="bar"><button id="restart">从头播放</button><label><input type="checkbox" id="debug" style="width:auto"> 显示数值</label></div>
+  <div id="stage" style="flex:1;min-height:0"></div>
+  <div id="vars" class="vars"></div>
+ </section>
+</main>
+
+<script id="engine">
+function hsl(hex){
+ const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255);
+ const M=Math.max(r,g,b),m=Math.min(r,g,b),d=M-m,l=(M+m)/2;
+ let h=0; if(d){h=M===r?((g-b)/d)%6:M===g?(b-r)/d+2:(r-g)/d+4; h=(h*60+360)%360}
+ return [h,d?d/(1-Math.abs(2*l-1))*100:0,l*100];
+}
+function applyTheme(color,dark){
+ const [h,s0]=hsl(color), s=Math.min(s0,75);
+ const set=(k,sat,l)=>document.documentElement.style.setProperty('--'+k,`hsl(${h} ${sat}% ${l}%)`);
+ const t=dark
+  ?{bg:[.25,10],panel:[.25,14],soft:[.35,21],line:[.3,30],accent:[1,74],muted:[.25,66],text:[.2,90]}
+  :{bg:[.7,97],panel:[.6,99],soft:[.8,93],line:[.7,83],accent:[.9,42],muted:[.25,44],text:[.35,17]};
+ for(const k in t) set(k,s*t[k][0],t[k][1]);
+}
+function readable(c,dark){const [h,s,l]=hsl(c);return `hsl(${h} ${s}% ${dark?Math.max(l,70):Math.min(l,40)}%)`}
+
+const norm=s=>s.replace(/[＞》]/g,'>').replace(/＜|《/g,'<').replace(/＝/g,'=').replace(/＋/g,'+').replace(/[－—]/g,'-').replace(/≥/g,'>=').replace(/≤/g,'<=').replace(/！/g,'!');
+function parseFx(str){
+ return str.split(/[,，、;；]/).map(x=>norm(x).trim()).filter(Boolean).map(x=>{
+  const m=x.match(/^(.+?)\s*([+\-=])\s*(-?\d+|是|否)$/);
+  return m?{key:m[1].trim(),op:m[2],val:m[3]==='是'?1:m[3]==='否'?0:+m[3]}:{key:x,op:'=',val:1};
+ });
+}
+function parse(text){
+ const sec={},order=[],names=new Set(),scenes=new Set(),warn=[];
+ let cur=null,chain=null;
+ const start=n=>{if(!sec[n]){sec[n]=[];order.push(n)}cur=sec[n];chain=null};
+ text.split('\n').forEach((raw,i)=>{
+  let line=raw.trim(); if(!line){chain=null;return}
+  let m;
+  if(m=line.match(/^[#＃]\s*(.+)$/)){start(m[1].trim());return}
+  if(!cur)start('开头');
+  if(m=line.match(/^[?？]\s*(.+)$/)){
+   const c=norm(m[1]).trim(), isElse=c==='否则';
+   if(!chain){if(isElse){warn.push(`第${i+1}行：「否则」前面没有条件`);return}chain={t:'if',list:[]};cur.push(chain)}
+   chain.list.push({cond:isElse?null:c,body:[]});
+   if(isElse)chain.closed=true;
+   return;
+  }
+  const inside=chain&&/^[\s　]/.test(raw);
+  if(!inside)chain=null;
+  const out=inside?chain.list[chain.list.length-1].body:cur;
+  const n=line.replace(/→|[-－—]+\s*[>＞》]/g,'->');
+  if(m=n.match(/^->\s*(.+)$/)){out.push({t:'jump',to:m[1].trim()});return}
+  if(m=n.match(/^[>＞》]\s*(.+)$/)){
+   let body=m[1],to=null,fx=[];
+   const j=body.match(/^(.*?)->\s*(.+)$/); if(j){body=j[1];to=j[2].trim()}
+   body=body.replace(/[\[【](.*?)[\]】]/g,(_,f)=>{fx.push(...parseFx(f));return''}).trim();
+   let last=out[out.length-1];
+   if(!last||last.t!=='choices'){last={t:'choices',list:[]};out.push(last)}
+   last.list.push({text:body||'继续',to,fx});return;
+  }
+  if(m=line.match(/^[\[【](.*)[\]】]$/)){out.push({t:'fx',fx:parseFx(m[1])});return}
+  if(m=line.match(/^[@＠]\s*([^:：]+)(?:[:：](.*))?$/)){const s=m[1].trim();scenes.add(s);out.push({t:'scene',name:s,desc:(m[2]||'').trim()});return}
+  if(m=line.match(/^([^:：\s，。！？“”「」…]{1,12})[:：]\s*(.+)$/)){if(m[1]==='旁白'){out.push({t:'say',name:'',text:m[2]});return}
+   if(m[1]==='暗示'){out.push({t:'say',name:'',text:m[2],hint:true});return}
+   names.add(m[1]);out.push({t:'say',name:m[1],text:m[2]});return}
+  out.push({t:'say',name:'',text:line});
+ });
+ return {sec,order,names,scenes,warn};
+}
+
+function createPlayer(el,data,dark,onVars){
+ const P=parse(data.script);
+ let st,view,history=[];
+ const chars=data.chars,sc=data.scenes;
+ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ function reset(){
+  const vars={};
+  for(const n in chars)for(const k in chars[n].vars||{})vars[n+'.'+k]=Number(chars[n].vars[k]);
+  st={queue:[...(P.sec[P.order[0]]||[])],vars,scene:null,seen:{},card:null};
+  history=[];step();
+ }
+ function test(c){
+  if(c===null)return true;
+  const m=c.match(/^(.+?)\s*(>=|<=|!=|==|=|>|<)\s*(-?\d+|是|否)$/);
+  if(!m)return !!st.vars[c];
+  const a=st.vars[m[1].trim()]||0,b=m[3]==='是'?1:m[3]==='否'?0:+m[3];
+  return {'>=':a>=b,'<=':a<=b,'!=':a!==b,'==':a===b,'=':a===b,'>':a>b,'<':a<b}[m[2]];
+ }
+ const fx=list=>list.forEach(f=>{const v=st.vars[f.key]||0;st.vars[f.key]=f.op==='+'?v+f.val:f.op==='-'?v-f.val:f.val});
+ function jump(to){
+  if(P.sec[to]){st.queue=[...P.sec[to]];return true}
+  st.queue=[];
+  if(to!=='结束')st.queue=[{t:'say',name:'',text:`（找不到段落「${to}」）`}];
+  return false;
+ }
+ function step(){
+  view=null;st.card=null;
+  for(let guard=0;guard<5000&&st.queue.length;guard++){
+   const a=st.queue.shift();
+   if(a.t==='scene')st.scene={name:a.name,desc:a.desc||(sc[a.name]||{}).desc||''};
+   else if(a.t==='fx')fx(a.fx);
+   else if(a.t==='jump')jump(a.to);
+   else if(a.t==='if'){const b=a.list.find(x=>test(x.cond));if(b)st.queue.unshift(...b.body)}
+   else{
+    view=a;
+    if(a.t==='say'&&a.name&&!st.seen[a.name]){st.seen[a.name]=1;const o=chars[a.name]||{},d=o.intro&&o.desc;if(d)st.card={name:a.name,desc:d}}
+    break;
+   }
+  }
+  draw();
+ }
+ const snap=()=>history.push(JSON.stringify({st,view}));
+ function draw(){
+  const color=n=>readable((chars[n]||{}).color||data.theme,dark);
+  let mid='',box='';
+  if(st.card)mid=`<div class="card"><b style="color:${color(st.card.name)}">${esc(st.card.name)}</b>　${esc(st.card.desc)}</div>`;
+  if(!view)box='<div class="box narr" style="text-align:center">— 完 —</div>';
+  else if(view.t==='choices')mid+=view.list.map((c,i)=>`<button class="choice" data-i="${i}">${esc(c.text)}</button>`).join('');
+  else box=view.name?`<div class="box" data-next><span class="who" style="color:${color(view.name)}">${esc(view.name)}</span>${esc(view.text)}</div>`:`<div class="box ${view.hint?'hint':'narr'}" data-next>${esc(view.text)}</div>`;
+  if(view&&view.t==='say'&&view.name){const c=(chars[view.name]||{}).color||data.theme;mid+=`<div class="figure" style="border-color:${esc(c)};background:${esc(c)}14"></div>`}
+  el.innerHTML=`<div class="stage"><div class="scene">${st.scene?`<h2>${esc(st.scene.name)}</h2><p>${esc(st.scene.desc)}</p>`:''}</div><div class="mid">${mid}</div>${box}<div class="bar"><button data-back>上一句</button><button data-reset>重来</button></div></div>`;
+  onVars&&onVars(st.vars,P.warn);
+ }
+ el.onclick=e=>{
+  const t=e.target.closest('button,[data-next]'); if(!t)return;
+  if(t.hasAttribute('data-next')){snap();step()}
+  else if(t.dataset.i!==undefined){snap();const c=view.list[t.dataset.i];fx(c.fx);if(c.to)jump(c.to);step()}
+  else if(t.hasAttribute('data-back')){const h=history.pop();if(h){({st,view}=JSON.parse(h));draw()}}
+  else if(t.hasAttribute('data-reset'))reset();
+ };
+ reset();
+}
+</script>
+
+<script>
+const KEY='text-theatre-v1';
+const DEMO={title:'回家',theme:'#e58fb0',dark:false,
+ chars:{阿宁:{color:'#3f8f6b',desc:'嘴硬，记仇',vars:{心情:50}}},
+ scenes:{客厅:{desc:'很整洁，茶几上放着果盘。'},饭桌:{desc:'灯开着，只摆了一副碗筷。'}},
+ script:`# 回家
+@客厅
+钥匙刚插进锁孔，门就从里面开了。
+阿宁：你还知道回来。
+> 道歉 [阿宁.心情+10] -> 饭桌
+> 顶嘴 [阿宁.心情-20] -> 饭桌
+
+# 饭桌
+@饭桌
+?阿宁.心情>=50
+  阿宁：……给你留了饭。
+?否则
+  阿宁：锅是空的，自便。
+`};
+const $=id=>document.getElementById(id);
+let data=structuredClone(DEMO);
+try{const s=localStorage.getItem(KEY);if(s)data=JSON.parse(s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
+
+// 从剧本里认出新角色和新场景；没改过又没再用到的自动清掉
+function sync(){
+ const P=parse(data.script);
+ for(const [map,used,make] of [[data.chars,P.names,n=>({color:autoColor(),desc:'',vars:{},auto:true})],[data.scenes,P.scenes,()=>({desc:'',auto:true})]]){
+  for(const n in map)if(map[n].auto&&!used.has(n))delete map[n];
+  used.forEach(n=>{if(!Object.hasOwn(map,n))map[n]=make(n)});
+ }
+ save();
+}
+function autoColor(){
+ const h=(hsl(data.theme)[0]+Object.keys(data.chars).length*137)%360;
+ const f=n=>{const k=(n+h/30)%12;return Math.round(255*(.45-.22*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')};
+ return '#'+f(0)+f(8)+f(4);
+}
+const h=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+function renderPresets(){
+ const box=$('presets');box.innerHTML='';
+ const field=(label,value,fn,type='text')=>{const i=h('input',{type,value,oninput:()=>{fn(i.value);save()}});return h('label',{},label,i)};
+ for(const [kind,map] of [['角色',data.chars],['场景',data.scenes]]){
+  box.append(h('h3',{textContent:kind}));
+  for(const n in map){
+   const o=map[n],touch=()=>delete o.auto;
+   const d=h('details',{className:'item'},h('summary',{textContent:n}));
+   if(kind==='角色'){
+    d.firstChild.style.color=readable(o.color,data.dark);
+    d.append(field('代表色',o.color,v=>{o.color=v;touch()},'color'));
+   }
+   d.append(field(kind==='角色'?'设定':'描述',o.desc,v=>{o.desc=v;touch()}));
+   if(kind==='角色'){
+    d.append(h('label',{className:'row'},h('input',{type:'checkbox',checked:!!o.intro,onchange:e=>{o.intro=e.target.checked;touch();save()}}),'第一次出场时显示设定'));
+    d.append(varEditor(o,touch));
+   }
+   d.append(h('button',{textContent:'改名 / 合并',onclick:()=>rename(map,n,kind)}));
+   box.append(d);
+  }
+  if(!Object.keys(map).length)box.append(h('p',{textContent:'在剧本里写到就会自动出现。'}));
+ }
+}
+function varEditor(o,touch){
+ const wrap=h('div');
+ const draw=()=>{
+  wrap.innerHTML='';
+  wrap.append(h('label',{textContent:'变量（剧本里写 角色名.变量名）'}));
+  const list=Object.entries(o.vars);
+  const commit=()=>{o.vars=Object.fromEntries(list.filter(x=>x[0]));touch();save()};
+  list.forEach((item,i)=>{
+   const bool=typeof item[1]==='boolean';
+   const name=h('input',{value:item[0],placeholder:'变量名',onchange:()=>{
+    const v=name.value.trim();
+    if(!v||list.some((x,j)=>j!==i&&x[0]===v)){name.value=item[0];return}
+    item[0]=v;commit()}});
+   const value=bool
+    ?h('select',{onchange:()=>{item[1]=value.value==='1';commit()}},h('option',{value:'1',textContent:'是'}),h('option',{value:'0',textContent:'否'}))
+    :h('input',{type:'number',value:item[1],oninput:()=>{item[1]=Number(value.value)||0;commit()}});
+   if(bool)value.value=item[1]?'1':'0';
+   wrap.append(h('div',{className:'var'},name,value,h('button',{textContent:'×',title:'删除',onclick:()=>{list.splice(i,1);commit();draw()}})));
+  });
+  const add=(base,v)=>{let n=base,i=2;while(Object.hasOwn(o.vars,n))n=base+i++;o.vars[n]=v;touch();save();draw()};
+  wrap.append(h('div',{className:'tabs'},h('button',{textContent:'＋ 数值',onclick:()=>add('数值',0)}),h('button',{textContent:'＋ 开关',onclick:()=>add('开关',false)})));
+ };
+ draw();return wrap;
+}
+function rename(map,old,kind){
+ const to=(prompt(`把「${old}」改成（填已有的名字就是合并）`,old)||'').trim();
+ if(!to||to===old)return;
+ const x=old.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+ if(kind==='角色'){
+  data.script=data.script.replace(new RegExp(`^([ \\t　]*)${x}(?=[:：])`,'gm'),(_,p)=>p+to)
+   .replace(new RegExp(`([\\[【?？,，][ \\t]*)${x}(?=\\.)`,'g'),(_,p)=>p+to);
+ }else data.script=data.script.replace(new RegExp(`([@＠][ \\t]*)${x}(?=[ \\t]*([:：]|$))`,'gm'),(_,p)=>p+to);
+ if(!Object.hasOwn(map,to))map[to]=map[old];
+ delete map[old];$('script').value=data.script;sync();renderPresets();
+}
+function showVars(v,warn){
+ $('vars').textContent=[...warn,$('debug').checked?Object.entries(v).map(([k,x])=>{const [n,key]=k.split('.');return `${k}: ${typeof data.chars[n]?.vars?.[key]==='boolean'?(x?'是':'否'):x}`}).join('　')||'暂无数值':''].filter(Boolean).join('\n');
+}
+function play(){sync();createPlayer($('stage'),data,data.dark,showVars)}
+function theme(){applyTheme(data.theme,data.dark);save()}
+function fill(){$('title').value=data.title;$('theme').value=data.theme;$('dark').checked=data.dark;$('script').value=data.script;theme();play()}
+
+let timer;
+$('script').oninput=e=>{data.script=e.target.value;save()};
+$('title').oninput=e=>{data.title=e.target.value;save()};
+$('theme').oninput=e=>{data.theme=e.target.value;theme();play()};
+$('dark').onchange=e=>{data.dark=e.target.checked;theme();play()};
+$('restart').onclick=play;
+$('debug').onchange=play;
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x===b));
+ ['script','presets','help'].forEach(id=>$(id).hidden=id!==b.dataset.t);
+ if(b.dataset.t==='presets'){sync();renderPresets()}
+});
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{
+ const p=b.dataset.m==='1';document.body.classList.toggle('playing',p);if(p)play();
+});
+function download(name,text,type){
+ const a=h('a',{href:URL.createObjectURL(new Blob([text],{type})),download:name});
+ document.body.append(a);a.click();a.remove();
+}
+const fname=()=>(data.title||'未命名').replace(/[\\/:*?"<>|]/g,'');
+function buildHTML(){
+ sync();
+ const json=JSON.stringify(data).replace(/</g,'\\u003c');
+ const t=(data.title||'未命名').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ const end='</'+'script>';
+ return `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t}</title><style>${$('css').textContent}
+#stage{max-width:640px;margin:0 auto;padding:16px;height:100vh;height:100dvh}</style></head><body><div id="stage"></div><script>${$('engine').textContent}
+const D=${json};applyTheme(D.theme,D.dark);createPlayer(document.getElementById('stage'),D,D.dark);${end}</body></html>`;
+}
+$('export').onclick=()=>download(fname()+'.html',buildHTML(),'text/html');
+$('backup').onclick=()=>download(fname()+'-备份.json',JSON.stringify(data,null,1),'application/json');
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{const d=JSON.parse(await f.text());
+  if(typeof d.script!=='string'||!d.chars||!d.scenes)throw 0;
+  if(confirm('用备份覆盖当前内容？')){data=d;fill()}
+ }catch(err){alert('这不是有效的备份文件')}
+ e.target.value='';
+};
+fill();
+</script>
+</body>
+</html>
