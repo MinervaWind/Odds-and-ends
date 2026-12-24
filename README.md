@@ -1,7 +1,10 @@
 # Odds-and-ends
 自制HTML小工具合集。内容不定，更新不定，上传主要是为了使用方便。所有工具均为单个HTML文件，下载到本地双击即可使用；也可以直接点下面的标题在线打开。
 
-## [诉讼期间计算器](https://minervawind.github.io/Odds-and-ends/LitigationPeriodCalc.html.html)
+## [文字剧场](https://minervawind.github.io/Odds-and-ends/text-theatre.html)
+单文件文字视觉小说制作器。无立绘和背景图，可以在网页端完成全部操作。完整写法见应用内「写法」页，草稿保存在当前浏览器里，不会跨设备同步。重要的稿子请点「备份」导出。
+
+## [诉讼期间计算器](https://minervawind.github.io/Odds-and-ends/LitigationPeriodCalc.html)
 只是方便我自己上班时候算这个裁定/判决的上诉期限，没什么别的用处，一下子也想不到其他的应用场景啊。
 
 ## [Todo·随手待办](https://minervawind.github.io/Odds-and-ends/todo.html)
