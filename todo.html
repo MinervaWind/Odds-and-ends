@@ -177,6 +177,9 @@
   li.done .box svg{opacity:1}
   li.done .box svg path{stroke:var(--tick)}
 
+  li.overdue-rep{border-color:var(--accent)}
+  li.overdue-rep .box{border-color:var(--accent);color:var(--accent);font-weight:700;font-size:15px}
+
   .empty{text-align:center;color:var(--muted);font-size:14px;padding:38px 20px;line-height:1.85}
   .sec{display:flex;align-items:center;gap:8px;margin:20px 0 10px}
   .sec::after{content:"";flex:1;height:1px;background:var(--border)}
@@ -444,6 +447,15 @@
     <label class="check"><input type="checkbox" id="editTally">完成时记个数量（比如今天写了几份）</label>
     <div class="hint" id="tallyHint" style="display:none">完成的时候会问你一句，填了几就是几，留空也行。</div>
   </div>
+  <div id="untilRow" style="display:none">
+    <label class="check"><input type="checkbox" id="editHasUntil">这件事有个周期，到期后别再提醒我</label>
+    <div id="untilFields" style="display:none;margin-top:10px">
+      <div class="lbl">结束日期</div>
+      <input type="date" id="editUntil">
+      <div class="lbl">或者：从今天起持续几天（会自动换算成上面的结束日期）</div>
+      <input type="number" inputmode="numeric" id="editUntilDays" placeholder="比如 30" class="anniv-input" style="max-width:120px">
+    </div>
+  </div>
   <div id="dueRow">
     <div class="lbl">截止日期（可留空）</div>
     <input type="date" id="editDue">
@@ -464,6 +476,30 @@
   <div class="sheet-act">
     <button class="btn btn-ghost" id="tallyCancel">取消</button>
     <button class="btn btn-primary" id="tallySave">记上</button>
+  </div>
+</div></div>
+
+<div class="scrim center" id="scrimUntil"><div class="pick">
+  <div class="kicker">周期到期了</div>
+  <div class="big" id="untilTitle"></div>
+  <div class="meta" style="justify-content:center">
+    <span class="rep" id="untilInfo"></span>
+  </div>
+  <div class="lbl" style="text-align:center;margin-top:14px">这件事已经全部完成了吗？</div>
+  <div class="pick-act">
+    <button class="btn btn-ghost" id="untilExtend">延长周期</button>
+    <button class="btn btn-primary" id="untilDone">是，归档</button>
+  </div>
+  <div class="sheet-act" style="margin-top:9px">
+    <button class="btn" id="untilLater">还没想好，先不管</button>
+  </div>
+  <div id="untilExtendFields" style="display:none;margin-top:16px">
+    <div class="lbl">新的结束日期</div>
+    <input type="date" id="untilNewDate">
+    <div class="sheet-act" style="margin-top:14px">
+      <button class="btn btn-ghost" id="untilExtendCancel">取消</button>
+      <button class="btn btn-primary" id="untilExtendSave">保存新日期</button>
+    </div>
   </div>
 </div></div>
 
@@ -624,7 +660,7 @@
 (function(){
   "use strict";
 
-  var VERSION="1.5.1";
+  var VERSION="1.6.0";
 
   var DEFAULT_CATS=[
     {id:"type_01", name:"学习", color:"#e0674f"},
@@ -670,6 +706,9 @@
    "doneWrap","doneList","btnToggleDone","syncNote","toast","todayWrap","todayLabel","todayList","offWrap","offList","btnToggleOff",
    "scrimEdit","editTxt","editCats","editDue","editRep","repHint","repPresets","dueRow","mustRow","editMust","mustHint","editHasNote","editNote","editDel","editCancel","editSave",
    "tallyRow","editTally","tallyHint","scrimTally","tallyTitle","tallyNum","tallyCancel","tallySave",
+   "untilRow","editHasUntil","untilFields","editUntil","editUntilDays",
+   "scrimUntil","untilTitle","untilInfo","untilExtend","untilDone","untilLater",
+   "untilExtendFields","untilNewDate","untilExtendCancel","untilExtendSave",
    "scrimCats","catEditor","catAdd","catClose","catViews",
    "scrimViews","viewEditor","viewAdd","viewClose",
    "scrimPick","pickScope","pickBody","pickClose","pickAgain","pickDone",
@@ -768,6 +807,9 @@
   function isMust(t){return isRep(t)&&t.must===true;}
   function onToday(t){
     var d=repDays(t); return !d||d.indexOf(new Date().getDay())>=0;
+  }
+  function isOverdue(t){
+    return isRep(t)&&!t.done&&!!t.until&&today()>t.until;
   }
   function logEntries(t){
     if(!t||!t.log)return [];
@@ -1503,6 +1545,7 @@
       if(vs&&!vs.has(t.cat))return;
       if(f&&f.size&&!f.has(t.cat))return;
       if(isRep(t)){
+        if(isOverdue(t)){b.active.push(t);return;}
         if(!onToday(t)){b.offday.push(t);return;}
         (didToday(t)?b.todayDone:b.active).push(t);
       }else{
@@ -1543,7 +1586,8 @@
   function row(t,doneArea){
     var c=catOf(t.cat),col=c?c.color:"var(--border)",hasNote=!!(t.note&&t.note.trim()),
         rep=isRep(t), off=rep?didToday(t):t.done,
-        repDoneToday=doneArea&&rep&&off;
+        repDoneToday=doneArea&&rep&&off,
+        overdue=rep&&isOverdue(t);
     var d;
     if(!rep && t.done){
       if(t.doneAt){
@@ -1557,24 +1601,27 @@
     }else{
       d=dueLabel(t.due);
     }
-    return '<li class="task'+(off?" done":"")+(expanded.has(t.id)?" open":"")+'" data-id="'+esc(t.id)+'" style="--c:'+col+'">'
+    return '<li class="task'+(off?" done":"")+(expanded.has(t.id)?" open":"")+(overdue?" overdue-rep":"")+'" data-id="'+esc(t.id)+'" style="--c:'+col+'">'
       +'<div class="trow">'
-      +(repDoneToday
-        ? '<button class="box on" data-act="undo" title="撤销今天最后一次">↺</button>'
-        : '<button class="box" data-act="toggle"><svg viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.2 3.2L13 4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>')
-      +'<div class="body" data-act="edit"><div class="txt">'+esc(t.text)+'</div>'
+      +(overdue
+        ? '<button class="box" data-act="untilCheck" title="周期已到期，点击确认">!</button>'
+        : (repDoneToday
+            ? '<button class="box on" data-act="undo" title="撤销今天最后一次">↺</button>'
+            : '<button class="box" data-act="toggle"><svg viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.2 3.2L13 4.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'))
+      +'<div class="body" data-act="'+(overdue?"untilCheck":"edit")+'"><div class="txt">'+esc(t.text)+'</div>'
       +'<div class="meta">'
         +(c?'<span class="tag"><span class="dot" style="background:'+c.color+'"></span>'+esc(c.name)+'</span>':'')
-        +(rep?'<span class="rep'+(isMust(t)?" must":"")+'" title="'+(isMust(t)?"必做":"有就做")+'">'
+        +(overdue?'<span class="due over">周期已到期 · 点击确认</span>'
+          :(rep?'<span class="rep'+(isMust(t)?" must":"")+'" title="'+(isMust(t)?"必做":"有就做")+'">'
                    +labelFor(repDays(t))+'</span>'
                    +(repDoneToday?'<span class="tally">'+todaySum(t)+'</span>':'')+strip(t)
-                  :(d?'<span class="due '+d.cls+'">'+d.txt+'</span>':''))
+                  :(d?'<span class="due '+d.cls+'">'+d.txt+'</span>':'')))
       +'</div></div>'
-      +(repDoneToday?'<button class="notebtn" data-act="again" title="再记一笔">＋</button>':'')
-      +'<button class="notebtn'+(t.highlighted?" hl":"")+'" data-act="hl" title="'+(t.highlighted?"移出高亮":"加入高亮")+'">'+(t.highlighted?"★":"☆")+'</button>'
-      +(hasNote?'<button class="notebtn" data-act="note">'+(expanded.has(t.id)?"收起":"备注")+'</button>':'')
+      +(!overdue&&repDoneToday?'<button class="notebtn" data-act="again" title="再记一笔">＋</button>':'')
+      +(!overdue?'<button class="notebtn'+(t.highlighted?" hl":"")+'" data-act="hl" title="'+(t.highlighted?"移出高亮":"加入高亮")+'">'+(t.highlighted?"★":"☆")+'</button>':'')
+      +(!overdue&&hasNote?'<button class="notebtn" data-act="note">'+(expanded.has(t.id)?"收起":"备注")+'</button>':'')
       +'</div>'
-      +(hasNote?'<div class="noteview">'+esc(t.note)+'<div class="noteact"><button data-act="copy">复制</button></div></div>':'')
+      +(!overdue&&hasNote?'<div class="noteview">'+esc(t.note)+'<div class="noteact"><button data-act="copy">复制</button></div></div>':'')
       +'</li>';
   }
 
@@ -1721,7 +1768,7 @@
     text=(text||"").trim(); if(!text)return;
     var cat=defaultCat();
     var t={id:uid(),text:text,cat:cat,due:"",note:"",repeat:"",days:[],log:[],done:false,doneAt:0,
-           highlighted:false,highlightedAt:0,created:Date.now()};
+           until:"",highlighted:false,highlightedAt:0,created:Date.now()};
     tasks.push(t); pushTask(t); render();
   }
   function mark(id,n){
@@ -1778,6 +1825,52 @@
     if(e.key==="Enter"){e.preventDefault();el.tallySave.click();}
   });
 
+  /* ---------- 重复任务周期到期：二次确认 ---------- */
+  var untilChecking=null;
+  function openUntilCheck(id){
+    var t=byId(id); if(!t)return;
+    untilChecking=id;
+    el.untilTitle.textContent=t.text;
+    var c=catOf(t.cat);
+    var overDays=dayDiffBetween(today(),t.until);
+    el.untilInfo.innerHTML=(c?esc(c.name)+' · ':'')+'结束日期 '+esc(t.until)
+      +(overDays>0?'　已过期 '+overDays+' 天':'');
+    el.untilExtendFields.style.display="none";
+    el.untilNewDate.value="";
+    sheetOpen(el.scrimUntil);
+  }
+  function closeUntilCheck(){untilChecking=null;sheetShut(el.scrimUntil);}
+  el.untilLater.addEventListener("click",closeUntilCheck);
+  el.untilDone.addEventListener("click",function(){
+    if(!untilChecking)return;
+    var t=byId(untilChecking); if(!t){closeUntilCheck();return;}
+    // 归档：转成非重复的已完成任务，这样才会走"已完成区"的渲染分支；
+    // 打卡历史(log)、周期起止信息都保留在任务对象上，只是不再每天刷新。
+    t.repeat=""; t.days=[]; t.must=false;
+    t.done=true; t.doneAt=Date.now();
+    pushTask(t); closeUntilCheck(); render();
+    toast("已归入已完成");
+  });
+  el.untilExtend.addEventListener("click",function(){
+    if(!untilChecking)return;
+    var t=byId(untilChecking); if(!t)return;
+    el.untilNewDate.value=t.until||"";
+    el.untilExtendFields.style.display="";
+  });
+  el.untilExtendCancel.addEventListener("click",function(){
+    el.untilExtendFields.style.display="none";
+  });
+  el.untilExtendSave.addEventListener("click",function(){
+    if(!untilChecking)return;
+    var t=byId(untilChecking); if(!t){closeUntilCheck();return;}
+    var v=el.untilNewDate.value;
+    if(!v){toast("选个新的结束日期");return;}
+    if(v<today()){toast("新的结束日期不能早于今天");return;}
+    t.until=v;
+    pushTask(t); closeUntilCheck(); render();
+    toast("周期已延长到 "+v);
+  });
+
   var editing=null,editCat=null,editDays=new Set(),editMust=false;
   function renderRep(){
     el.editRep.innerHTML=WEEK.map(function(x){
@@ -1787,6 +1880,7 @@
     el.dueRow.style.display=editDays.size?"none":"";
     el.mustRow.style.display=editDays.size?"":"none";
     el.tallyRow.style.display=editDays.size?"":"none";
+    el.untilRow.style.display=editDays.size?"":"none";
     Array.prototype.forEach.call(el.editMust.querySelectorAll("[data-m]"),function(b){
       b.classList.toggle("on",(b.getAttribute("data-m")==="1")===editMust);
     });
@@ -1795,6 +1889,16 @@
       : "没做的日子留空心——可能只是那天没有这项活，不算漏。";
     el.tallyHint.style.display=el.editTally.checked?"":"none";
   }
+  el.editHasUntil.addEventListener("change",function(){
+    el.untilFields.style.display=el.editHasUntil.checked?"":"none";
+    if(!el.editHasUntil.checked){el.editUntil.value="";el.editUntilDays.value="";}
+  });
+  el.editUntilDays.addEventListener("input",function(){
+    var n=parseInt(el.editUntilDays.value,10);
+    if(!n||n<1)return;
+    var d=new Date(); d.setDate(d.getDate()+n-1);
+    el.editUntil.value=ymd(d);
+  });
   el.editMust.addEventListener("click",function(e){
     var b=e.target.closest("[data-m]"); if(!b)return;
     editMust=b.getAttribute("data-m")==="1"; renderRep();
@@ -1817,6 +1921,10 @@
     el.editTxt.value=t.text;
     el.editDue.value=t.due||"";
     el.editTally.checked=t.tally===true;
+    el.editHasUntil.checked=!!t.until;
+    el.editUntil.value=t.until||"";
+    el.editUntilDays.value="";
+    el.untilFields.style.display=el.editHasUntil.checked?"":"none";
     renderRep();
     el.editNote.value=t.note||"";
     el.editHasNote.checked=!!(t.note&&t.note.trim());
@@ -1852,9 +1960,10 @@
       editing.must=editMust;
       editing.tally=el.editTally.checked;
       editing.log=editing.log||[]; editing.due=""; editing.done=false; editing.doneAt=0;
+      editing.until=(el.editHasUntil.checked&&el.editUntil.value)?el.editUntil.value:"";
     }else{
       editing.repeat=""; editing.days=[]; editing.must=false; editing.tally=false;
-      editing.due=el.editDue.value||"";
+      editing.due=el.editDue.value||""; editing.until="";
     }
     editing.note=el.editHasNote.checked?el.editNote.value:"";
     if(!editing.note.trim())expanded.delete(editing.id);
@@ -2394,6 +2503,7 @@
     if(act==="toggle")toggle(id);
     else if(act==="undo")undoToday(id);
     else if(act==="again"){ var tt=byId(id); if(tt&&tt.tally)openTally(id); else mark(id); }
+    else if(act==="untilCheck")openUntilCheck(id);
     else if(act==="hl")toggleHighlight(id);
     else if(act==="note"){ expanded.has(id)?expanded.delete(id):expanded.add(id); render(); }
     else if(act==="copy"){
@@ -2429,7 +2539,7 @@
   el.newTxt.addEventListener("keydown",function(e){if(e.key==="Enter"){addTask(el.newTxt.value);el.newTxt.value="";}});
 
   [el.scrimEdit,el.scrimCats,el.scrimPick,el.scrimData,el.scrimSync,el.scrimViews,el.scrimLog,el.scrimTally,
-   el.scrimAnniv,el.scrimAnnivEdit,el.scrimDisplay].forEach(function(s){
+   el.scrimAnniv,el.scrimAnnivEdit,el.scrimDisplay,el.scrimUntil].forEach(function(s){
     s.addEventListener("click",function(e){
       if(e.target!==s)return;
       if(s===el.scrimCats){closeCats();return;}
@@ -2437,6 +2547,7 @@
       if(s===el.scrimEdit){closeEdit();return;}
       if(s===el.scrimTally){closeTally();return;}
       if(s===el.scrimAnnivEdit){editingAnniv=null;sheetShut(el.scrimAnnivEdit);return;}
+      if(s===el.scrimUntil){closeUntilCheck();return;}
       sheetShut(s);
     });
   });
