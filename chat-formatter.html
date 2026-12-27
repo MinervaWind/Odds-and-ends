@@ -421,7 +421,7 @@
 <div class="topbar">
   <div class="brand">
     <h1>聊天整理 ✦</h1>
-    <span class="version" id="versionTag">v1.2.0</span>
+    <span class="version" id="versionTag">v1.3.0</span>
   </div>
   <div class="seg theme-seg" id="themeSeg" role="group" aria-label="主题模式">
     <button type="button" data-theme="auto" title="跟随系统">◐ 自动</button>
@@ -470,7 +470,7 @@
       <div class="panel-header">
         <span id="outTitle">整理结果（Markdown）</span>
       </div>
-      <textarea id="output" readonly placeholder="处理后的内容会出现在这里"></textarea>
+      <textarea id="output" placeholder="处理后的内容会出现在这里，可直接修改"></textarea>
     </div>
   </div>
 
@@ -491,7 +491,7 @@
   /* ================================================================
    * 版本
    * ================================================================ */
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   document.getElementById('versionTag').textContent = 'v' + VERSION;
 
   /* ================================================================
@@ -716,11 +716,19 @@
    * ================================================================ */
   let mdMode = true;
   let mergeMode = 'slash';
+  let outputEdited = false;
+
+  outputEl.addEventListener('input', function () { outputEdited = true; });
+
+  function okToOverwrite() {
+    return !outputEdited || window.confirm('重新整理会覆盖右侧手动修改的内容，继续吗？');
+  }
 
   function bindSeg(el, onPick) {
     el.addEventListener('click', function (e) {
       const btn = e.target.closest('button');
-      if (!btn) return;
+      if (!btn || btn.classList.contains('active')) return;
+      if (!okToOverwrite()) return;
       el.querySelectorAll('button').forEach(function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
       onPick(btn);
@@ -743,6 +751,20 @@
    * ================================================================ */
   const UNSUPPORTED_RE = /\[不支持的元素类型\]/g;
   const ORPHAN_TIME_RE = /^\d{1,2}:\d{2}:\d{2}\s*$/;
+
+  /* 图片地址统一归并为 [图片]；普通网页链接保留 */
+  const IMG_EXT = '\\.(?:jpe?g|png|gif|webp|bmp|heic)';
+  const IMG_TAG_RE  = /\[CQ:image,[^\]]*\]|<img\b[^>]*>|!\[[^\]]*\]\([^)]*\)|\[(?:图片|动画表情)\s*[:：=][^\]]*\]/gi;
+  const IMG_PATH_RE = new RegExp('(?:file:\\/\\/\\/?)?(?:[A-Za-z]:[\\\\/]|\\/storage\\/|\\/sdcard\\/|\\/var\\/mobile\\/)[^\\n\\[\\]<>"|*?]*?' + IMG_EXT, 'gi');
+  const URL_RE = /https?:\/\/[A-Za-z0-9\-._~:\/?#@!$&()*+,;=%]+/g;
+  const IMG_URL_RE = new RegExp('^https?:\\/\\/(?:[^\\/]*\\.qpic\\.cn|multimedia\\.nt\\.qq\\.com|c2cpicdw\\.qpic|gxh\\.vip\\.qq\\.com)|^[^?#]*' + IMG_EXT + '(?:[?#]|$)', 'i');
+
+  function normalizeImages(line) {
+    return line
+      .replace(IMG_TAG_RE, '[图片]')
+      .replace(URL_RE, function (u) { return IMG_URL_RE.test(u) ? '[图片]' : u; })
+      .replace(IMG_PATH_RE, '[图片]');
+  }
 
   function buildNameMap() {
     const map = {};
@@ -793,6 +815,7 @@
 
     if (messages.length === 0) {
       outputEl.value = '';
+      outputEdited = false;
       setStatus('未识别到聊天记录 · 需要「名字 + 时间戳」格式', true);
       return;
     }
@@ -801,7 +824,7 @@
     const cleaned = [];
     messages.forEach(function (msg) {
       const newLines = msg.lines
-        .map(function (l) { return l.replace(UNSUPPORTED_RE, '').trim(); })
+        .map(function (l) { return normalizeImages(l.replace(UNSUPPORTED_RE, '')).trim(); })
         .filter(function (l) { return l !== ''; });
 
       if (newLines.length > 0) {
@@ -853,6 +876,7 @@
 
     const result = out.join('\n');
     outputEl.value = result;
+    outputEdited = false;
 
     const charCount = result.replace(/\s/g, '').length;
     let status = '完成 · ' + merged.length + ' 条 · ' + charCount + ' 字';
@@ -934,6 +958,7 @@
   function clearAll() {
     inputEl.value = '';
     outputEl.value = '';
+    outputEdited = false;
     mappings = [];
     detectedNames = new Set();
     renderMappings();
@@ -946,7 +971,9 @@
   /* ================================================================
    * 事件绑定
    * ================================================================ */
-  document.getElementById('runBtn').addEventListener('click', run);
+  document.getElementById('runBtn').addEventListener('click', function () {
+    if (okToOverwrite()) run();
+  });
   copyBtn.addEventListener('click', copyOutput);
   document.getElementById('downloadBtn').addEventListener('click', downloadOutput);
   document.getElementById('clearBtn').addEventListener('click', clearAll);
@@ -955,7 +982,7 @@
   document.addEventListener('keydown', function (e) {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
       e.preventDefault();
-      run();
+      if (okToOverwrite()) run();
     }
   });
 
