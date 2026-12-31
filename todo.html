@@ -319,6 +319,10 @@
     <button class="btn" id="btnAdd">＋</button>
   </div>
 
+  <div id="restBar" style="display:none;justify-content:flex-end;margin:0 0 8px">
+    <button class="chip" id="btnRest"></button>
+  </div>
+
   <ul id="list"></ul>
   <div class="empty" id="empty" style="display:none"></div>
 
@@ -428,13 +432,22 @@
   <div class="lbl">分类</div>
   <div class="cats" id="editCats"></div>
   <div class="lbl">重复 · <span id="repHint">不重复</span></div>
-  <div class="cats" id="editRep"></div>
-  <div class="cats" id="repPresets" style="margin-top:8px">
-    <button class="chip" data-p="daily">每天</button>
-    <button class="chip" data-p="weekdays">工作日</button>
-    <button class="chip" data-p="weekend">周末</button>
-    <button class="chip" data-p="none">清除</button>
+  <div class="cats" id="editRepKind" style="margin-bottom:9px">
+    <button class="chip" data-rk="days">按星期几</button>
+    <button class="chip" data-rk="week">每周一次</button>
+    <button class="chip" data-rk="month">每月一次</button>
+    <button class="chip" data-rk="none">不重复</button>
   </div>
+  <div id="repDaysBlock">
+    <div class="cats" id="editRep"></div>
+    <div class="cats" id="repPresets" style="margin-top:8px">
+      <button class="chip" data-p="daily">每天</button>
+      <button class="chip" data-p="weekdays">工作日</button>
+      <button class="chip" data-p="weekend">周末</button>
+      <button class="chip" data-p="none">清除</button>
+    </div>
+  </div>
+  <div class="hint" id="repPeriodHint" style="display:none"></div>
   <div id="mustRow" style="display:none">
     <div class="lbl">这件事的性质</div>
     <div class="cats" id="editMust">
@@ -660,7 +673,7 @@
 (function(){
   "use strict";
 
-  var VERSION="1.6.0";
+  var VERSION="1.7.2";
 
   var DEFAULT_CATS=[
     {id:"type_01", name:"学习", color:"#e0674f"},
@@ -679,7 +692,7 @@
          title:"todo.title.v1",titleAt:"todo.titleat.v1",
          anniv:"todo.anniv.v1",annivDel:"todo.annivdel.v1",
          dropped:"todo.dropped.v1",gh:"todo.gh.v1",
-         views:"todo.views.v1",view:"todo.view.v1",salvage:"todo.salvage.v1"};
+         rest:"todo.rest.v1",views:"todo.views.v1",view:"todo.view.v1",salvage:"todo.salvage.v1"};
 
   var tasks=[],cats=DEFAULT_CATS.slice(),filter=new Set(),showDone=false,showOff=false;
   var salvage=[];
@@ -689,6 +702,7 @@
   var sheets=0,pendingRemote=null,catsAt=0;
 
   var annivs=[],droppedAnniv={};
+  var rest={};  // 放假/上班记录：{日期:{off,work,t}}，同一天以后按的为准
   var siteTitle="随手待办",titleAt=0;
   var themePref="auto",themeAt=0;
   var mq = window.matchMedia('(prefers-color-scheme: dark)');
@@ -703,8 +717,9 @@
 
   var el={};
   ["count","filters","views","newTxt","btnAdd","btnPick","btnMenu","btnTheme","list","empty",
-   "doneWrap","doneList","btnToggleDone","syncNote","toast","todayWrap","todayLabel","todayList","offWrap","offList","btnToggleOff",
+   "doneWrap","doneList","btnToggleDone","syncNote","toast","todayWrap","todayLabel","todayList","offWrap","offList","btnToggleOff","restBar","btnRest",
    "scrimEdit","editTxt","editCats","editDue","editRep","repHint","repPresets","dueRow","mustRow","editMust","mustHint","editHasNote","editNote","editDel","editCancel","editSave",
+   "editRepKind","repDaysBlock","repPeriodHint",
    "tallyRow","editTally","tallyHint","scrimTally","tallyTitle","tallyNum","tallyCancel","tallySave",
    "untilRow","editHasUntil","untilFields","editUntil","editUntilDays",
    "scrimUntil","untilTitle","untilInfo","untilExtend","untilDone","untilLater",
@@ -791,9 +806,11 @@
     if(!t||!t.repeat)return null;
     if(t.repeat==="daily")return [0,1,2,3,4,5,6];
     if(t.repeat==="weekdays")return [1,2,3,4,5];
+    if(t.repeat==="week"||t.repeat==="month")return null; // 按周期判断，不是按星期几
     if(Array.isArray(t.days)&&t.days.length)return t.days;
     return null;
   }
+  function isPeriodRep(t){return !!t&&(t.repeat==="week"||t.repeat==="month");}
   function labelFor(days){
     if(!days||!days.length)return "";
     if(days.length===7)return "每天";
@@ -803,10 +820,61 @@
     return days.slice().sort(function(a,b){return (a+6)%7-(b+6)%7;})
                .map(function(x){return "周"+WD[x];}).join("·");
   }
-  function isRep(t){return repDays(t)!==null;}
+  function isRep(t){return repDays(t)!==null||isPeriodRep(t);}
   function isMust(t){return isRep(t)&&t.must===true;}
+  // 自然周：周一所在日期当作这一周的 key；自然月：YYYY-MM
+  function isoWeekKey(d){
+    var day=(d.getDay()+6)%7; // 周一=0 ... 周日=6
+    var mon=new Date(d); mon.setDate(d.getDate()-day);
+    return ymd(mon);
+  }
+  function monthKey(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");}
+  function periodKey(t,d){
+    d=d||new Date();
+    if(t.repeat==="week")return isoWeekKey(d);
+    if(t.repeat==="month")return monthKey(d);
+    return null;
+  }
+  function periodRange(t,d){
+    d=d||new Date();
+    if(t.repeat==="week"){
+      var day=(d.getDay()+6)%7,
+          mon=new Date(d); mon.setDate(d.getDate()-day);
+      var sun=new Date(mon); sun.setDate(mon.getDate()+6);
+      return {start:mon,end:sun};
+    }
+    if(t.repeat==="month"){
+      return {start:new Date(d.getFullYear(),d.getMonth(),1),
+              end:new Date(d.getFullYear(),d.getMonth()+1,0)};
+    }
+    return null;
+  }
+  function doneThisPeriod(t){
+    if(!isPeriodRep(t))return false;
+    var k=periodKey(t);
+    return logEntries(t).some(function(e){return periodKey(t,parseYmd(e.d))===k;});
+  }
   function onToday(t){
-    var d=repDays(t); return !d||d.indexOf(new Date().getDay())>=0;
+    if(isPeriodRep(t))return !doneThisPeriod(t);
+    var d=repDays(t);
+    if(isWorkday(t)){
+      if(restOn(today()))return false;
+      if(workOn(today()))return true;
+    }
+    return !d||d.indexOf(new Date().getDay())>=0;
+  }
+  function isWorkday(t){
+    var d=repDays(t);
+    return !!d&&d.slice().sort().join(",")==="1,2,3,4,5";
+  }
+  function restOn(s){return !!(rest[s]&&rest[s].off);}
+  function workOn(s){return !!(rest[s]&&rest[s].work);}
+  function mergeRest(other){
+    if(!other||typeof other!=="object")return;
+    Object.keys(other).forEach(function(k){
+      var v=other[k];
+      if(v&&(!rest[k]||(v.t||0)>rest[k].t))rest[k]={off:!!v.off,work:!!v.work,t:v.t||0};
+    });
   }
   function isOverdue(t){
     return isRep(t)&&!t.done&&!!t.until&&today()>t.until;
@@ -823,7 +891,8 @@
     for(var i=6;i>=0;i--){
       var d=new Date(now.getTime()-i*86400000),s=ymd(d),
           n=es.filter(function(e){return e.d===s;}).length,
-          skip=days.indexOf(d.getDay())<0||!must;
+          sched=days.indexOf(d.getDay())>=0||(isWorkday(t)&&workOn(s)),
+          skip=!sched||!must||(isWorkday(t)&&restOn(s));
       out+='<b class="'+(i===0?"now":"")+'"><i class="'+(n?"on":(skip?"skip":""))+'"></i>'+WD[d.getDay()]+(n>1?'<em>'+n+'</em>':'')+'</b>';
     }
     return '<span class="strip" title="最近七天">'+out+'</span>';
@@ -1046,7 +1115,7 @@
 
   /* ---------- 重要日：存储 ---------- */
   function pushAnniv(){
-    lsSet(K.anniv,annivs); lsSet(K.annivDel,droppedAnniv);
+    lsSet(K.anniv,annivs); lsSet(K.annivDel,droppedAnniv); lsSet(K.rest,rest);
     localEditAt=Date.now(); schedulePush();
   }
   function touchAnniv(a){ a.updated=Date.now(); pushAnniv(); }
@@ -1419,7 +1488,7 @@
     pruneDropped();
     return JSON.stringify({format:FORMAT,v:5,at:catsAt,cats:cats,views:views,tasks:tasks,
                            salvage:salvage,deleted:dropped,
-                           anniv:annivs,annivDel:droppedAnniv,
+                           anniv:annivs,annivDel:droppedAnniv,rest:rest,
                            siteTitle:siteTitle,titleAt:titleAt,
                            themePref:themePref,themeAt:themeAt,
                            savedAt:new Date().toISOString()},null,1);
@@ -1454,6 +1523,7 @@
       themeAt=d.themeAt||Date.now(); lsSet(K.themeAt,themeAt);
       applyTheme(d.themePref);
     }
+    mergeRest(d.rest); lsSet(K.rest,rest);
     pruneDropped();
     lsSet(K.tasks,tasks);lsSet(K.cats,cats);lsSet(K.views,views);
     lsSet(K.salvage,salvage);lsSet(K.dropped,dropped);
@@ -1546,8 +1616,9 @@
       if(f&&f.size&&!f.has(t.cat))return;
       if(isRep(t)){
         if(isOverdue(t)){b.active.push(t);return;}
-        if(!onToday(t)){b.offday.push(t);return;}
-        (didToday(t)?b.todayDone:b.active).push(t);
+        // 周/月任务：当天做的进「今天已做」(可撤销)，本周期早些时候做过的收进折叠区
+        if(didToday(t)){b.todayDone.push(t);return;}
+        (onToday(t)?b.active:b.offday).push(t);
       }else{
         (t.done?b.archived:b.active).push(t);
       }
@@ -1583,10 +1654,22 @@
         sum=withN.reduce(function(s,e){return s+e.n;},0);
     return "今天 "+es.length+" 次"+(withN.length?("　共 "+sum):"");
   }
+  function periodStatusText(t){
+    var done=doneThisPeriod(t),
+        range=periodRange(t),
+        left=Math.round((startOfDay(range.end)-startOfDay(new Date()))/86400000);
+    if(done){
+      var es=logEntries(t).filter(function(e){return periodKey(t,parseYmd(e.d))===periodKey(t);});
+      var last=es[es.length-1];
+      return "本"+(t.repeat==="week"?"周":"月")+"已完成 · "+last.d;
+    }
+    return left<=0?"今天是最后一天":"本"+(t.repeat==="week"?"周":"月")+"还剩 "+left+" 天";
+  }
   function row(t,doneArea){
     var c=catOf(t.cat),col=c?c.color:"var(--border)",hasNote=!!(t.note&&t.note.trim()),
-        rep=isRep(t), off=rep?didToday(t):t.done,
-        repDoneToday=doneArea&&rep&&off,
+        rep=isRep(t), period=isPeriodRep(t),
+        off=rep?(period?doneThisPeriod(t):didToday(t)):t.done,
+        repDoneToday=rep&&off&&(doneArea===true||(period&&didToday(t))),
         overdue=rep&&isOverdue(t);
     var d;
     if(!rep && t.done){
@@ -1612,10 +1695,13 @@
       +'<div class="meta">'
         +(c?'<span class="tag"><span class="dot" style="background:'+c.color+'"></span>'+esc(c.name)+'</span>':'')
         +(overdue?'<span class="due over">周期已到期 · 点击确认</span>'
+          :(period?'<span class="rep'+(isMust(t)?" must":"")+'" title="'+(isMust(t)?"必做":"有就做")+'">'
+                   +(t.repeat==="week"?"每周一次":"每月一次")+'</span>'
+                   +'<span class="tally">'+periodStatusText(t)+'</span>'
           :(rep?'<span class="rep'+(isMust(t)?" must":"")+'" title="'+(isMust(t)?"必做":"有就做")+'">'
                    +labelFor(repDays(t))+'</span>'
                    +(repDoneToday?'<span class="tally">'+todaySum(t)+'</span>':'')+strip(t)
-                  :(d?'<span class="due '+d.cls+'">'+d.txt+'</span>':'')))
+                  :(d?'<span class="due '+d.cls+'">'+d.txt+'</span>':''))))
       +'</div></div>'
       +(!overdue&&repDoneToday?'<button class="notebtn" data-act="again" title="再记一笔">＋</button>':'')
       +(!overdue?'<button class="notebtn'+(t.highlighted?" hl":"")+'" data-act="hl" title="'+(t.highlighted?"移出高亮":"加入高亮")+'">'+(t.highlighted?"★":"☆")+'</button>':'')
@@ -1634,8 +1720,21 @@
     h+='<button class="chip vw'+(highlightMode?" on":"")+'" data-v="#hl">★ 高亮</button>';
     el.views.innerHTML=h+'<button class="chip vw edit" data-v="#edit" title="管理栏目">⋯</button>';
   }
+  // 周末按钮是「今天上班」(调休/加班)，周一到周五是「今天放假」
+  function isWeekend(){var d=new Date().getDay();return d===0||d===6;}
+  function renderRest(){
+    var we=isWeekend(), on=we?workOn(today()):restOn(today()),
+        has=tasks.some(isWorkday);
+    el.restBar.style.display=(has&&!highlightMode)?"flex":"none";
+    el.btnRest.classList.toggle("on",on);
+    el.btnRest.style.opacity=(we&&!on)?".55":"";
+    el.btnRest.textContent=(we?"今天上班":"今天放假")+(on?" ✓":"");
+    el.btnRest.title=we?(on?"点击收起工作日任务":"让工作日任务今天出现")
+                       :(on?"点击恢复今天的工作日任务":"收起今天的工作日任务");
+  }
   function render(){
     curDay=today();
+    renderRest();
     renderViews();
     if(highlightMode){renderHighlight();return;}
     renderFilters();
@@ -1663,7 +1762,7 @@
 
     if(b.offday.length){
       el.offWrap.style.display="";
-      el.btnToggleOff.textContent=(showOff?"▾ ":"▸ ")+"其他日子的例行 "+b.offday.length;
+      el.btnToggleOff.textContent=(showOff?"▾ ":"▸ ")+"现在不用做的例行 "+b.offday.length;
       el.offList.innerHTML=showOff?b.offday.map(row).join(""):"";
     }else el.offWrap.style.display="none";
 
@@ -1773,6 +1872,7 @@
   }
   function mark(id,n){
     var t=byId(id); if(!t||!isRep(t))return;
+    var period=isPeriodRep(t);
     t.log=logEntries(t);
     var e={d:today(),t:Date.now()};
     if(n!==undefined&&n!==null&&n!==""&&!isNaN(n))e.n=Number(n);
@@ -1780,6 +1880,7 @@
     t.log=t.log.sort(function(a,b){return a.t-b.t;}).slice(-400);
     t.done=false; t.doneAt=0;
     pushTask(t); render();
+    if(period)toast((t.repeat==="week"?"这周":"这月")+"的「"+t.text+"」已完成，下个周期再见");
   }
   function undoToday(id){
     var t=byId(id); if(!t||!isRep(t))return;
@@ -1871,24 +1972,47 @@
     toast("周期已延长到 "+v);
   });
 
-  var editing=null,editCat=null,editDays=new Set(),editMust=false;
+  var editing=null,editCat=null,editDays=new Set(),editMust=false,editRepKind="none";
+  function repKindOf(t){
+    if(!t||!t.repeat)return "none";
+    if(t.repeat==="week"||t.repeat==="month")return t.repeat;
+    return "days";
+  }
   function renderRep(){
+    Array.prototype.forEach.call(el.editRepKind.querySelectorAll("[data-rk]"),function(b){
+      b.classList.toggle("on",b.getAttribute("data-rk")===editRepKind);
+    });
+    el.repDaysBlock.style.display=editRepKind==="days"?"":"none";
+    el.repPeriodHint.style.display=(editRepKind==="week"||editRepKind==="month")?"":"none";
+    if(editRepKind==="week")el.repPeriodHint.textContent="每周（周一到周日算一周）完成一次就行，不用挑星期几。做过之后这周不会再提醒，下周一开始重新计。";
+    if(editRepKind==="month")el.repPeriodHint.textContent="每月（自然月）完成一次就行。做过之后这个月不会再提醒，下月1号开始重新计。";
+
     el.editRep.innerHTML=WEEK.map(function(x){
       return '<button class="chip wd'+(editDays.has(x)?" on":"")+'" data-wd="'+x+'">'+WD[x]+'</button>';
     }).join("");
-    el.repHint.textContent=editDays.size?labelFor(Array.from(editDays)):"不重复";
-    el.dueRow.style.display=editDays.size?"none":"";
-    el.mustRow.style.display=editDays.size?"":"none";
-    el.tallyRow.style.display=editDays.size?"":"none";
-    el.untilRow.style.display=editDays.size?"":"none";
+    el.repHint.textContent=
+      editRepKind==="week"?"每周一次":
+      editRepKind==="month"?"每月一次":
+      editRepKind==="days"?(editDays.size?labelFor(Array.from(editDays)):"不重复"):"不重复";
+    var isRepeating=editRepKind!=="none"&&(editRepKind!=="days"||editDays.size>0);
+    el.dueRow.style.display=isRepeating?"none":"";
+    el.mustRow.style.display=isRepeating?"":"none";
+    el.tallyRow.style.display=isRepeating?"":"none";
+    el.untilRow.style.display=isRepeating?"":"none";
     Array.prototype.forEach.call(el.editMust.querySelectorAll("[data-m]"),function(b){
       b.classList.toggle("on",(b.getAttribute("data-m")==="1")===editMust);
     });
     el.mustHint.textContent=editMust
-      ? "漏掉的那天会标成实心灰点，提醒你断了。"
-      : "没做的日子留空心——可能只是那天没有这项活，不算漏。";
+      ? (editRepKind==="days"?"漏掉的那天会标成实心灰点，提醒你断了。":"带必做标记；周期最后一天会显示「今天是最后一天」。")
+      : (editRepKind==="days"?"没做的日子留空心——可能只是那天没有这项活，不算漏。":"到周期结束前随时做都行，不算漏。");
     el.tallyHint.style.display=el.editTally.checked?"":"none";
   }
+  el.editRepKind.addEventListener("click",function(e){
+    var b=e.target.closest("[data-rk]"); if(!b)return;
+    editRepKind=b.getAttribute("data-rk");
+    if(editRepKind!=="days")editDays=new Set();
+    renderRep();
+  });
   el.editHasUntil.addEventListener("change",function(){
     el.untilFields.style.display=el.editHasUntil.checked?"":"none";
     if(!el.editHasUntil.checked){el.editUntil.value="";el.editUntilDays.value="";}
@@ -1918,6 +2042,7 @@
   function openEdit(id){
     var t=byId(id); if(!t)return;
     editing=t; editCat=t.cat; editDays=new Set(repDays(t)||[]); editMust=t.must===true;
+    editRepKind=repKindOf(t);
     el.editTxt.value=t.text;
     el.editDue.value=t.due||"";
     el.editTally.checked=t.tally===true;
@@ -1954,7 +2079,14 @@
     if(!editing)return;
     var v=el.editTxt.value.trim(); if(v)editing.text=v;
     editing.cat=editCat;
-    if(editDays.size){
+    if(editRepKind==="week"||editRepKind==="month"){
+      editing.repeat=editRepKind;
+      editing.days=[];
+      editing.must=editMust;
+      editing.tally=el.editTally.checked;
+      editing.log=editing.log||[]; editing.due=""; editing.done=false; editing.doneAt=0;
+      editing.until=(el.editHasUntil.checked&&el.editUntil.value)?el.editUntil.value:"";
+    }else if(editRepKind==="days"&&editDays.size){
       editing.repeat="days";
       editing.days=Array.from(editDays).sort(function(a,b){return a-b;});
       editing.must=editMust;
@@ -2287,7 +2419,7 @@
     return JSON.stringify({format:FORMAT,v:5,exportedAt:new Date().toISOString(),
                            at:catsAt,cats:cats,views:views,tasks:tasks,
                            salvage:salvage,deleted:dropped,
-                           anniv:annivs,annivDel:droppedAnniv,
+                           anniv:annivs,annivDel:droppedAnniv,rest:rest,
                            siteTitle:siteTitle,titleAt:titleAt,
                            themePref:themePref,themeAt:themeAt},null,1);
   }
@@ -2299,7 +2431,7 @@
       var c=catOf(t.cat),es=logEntries(t).slice().sort(function(a,b){return a.t-b.t;}),
           withN=es.filter(function(e){return typeof e.n==="number";}),
           sum=withN.reduce(function(s,e){return s+e.n;},0);
-      out.push("## "+t.text+"（"+labelFor(repDays(t))+(c?" · "+c.name:"")+"）");
+      out.push("## "+t.text+"（"+(isPeriodRep(t)?(t.repeat==="week"?"每周一次":"每月一次"):labelFor(repDays(t)))+(c?" · "+c.name:"")+"）");
       out.push(es.length
         ? ("共 "+es.length+" 次"+(withN.length?("　合计 "+sum):"")+"\n"
            +es.map(function(e){return e.d+(typeof e.n==="number"?("　×"+e.n):"");}).join("\n"))
@@ -2387,7 +2519,7 @@
   }
   function afterImport(msg){
     lsSet(K.tasks,tasks); lsSet(K.cats,cats); lsSet(K.views,views); lsSet(K.dropped,dropped);
-    lsSet(K.anniv,annivs); lsSet(K.annivDel,droppedAnniv);
+    lsSet(K.anniv,annivs); lsSet(K.annivDel,droppedAnniv); lsSet(K.rest,rest);
     lsSet(K.title,siteTitle); lsSet(K.titleAt,titleAt);
     lsSet(K.theme,themePref); lsSet(K.themeAt,themeAt);
     catsAt=Date.now(); localEditAt=catsAt;
@@ -2418,6 +2550,7 @@
     if((o.themePref==="light"||o.themePref==="dark"||o.themePref==="auto")&&(o.themeAt||0)>themeAt){
       themeAt=o.themeAt||Date.now(); applyTheme(o.themePref);
     }
+    mergeRest(o.rest);
     afterImport("已合并，"+before+" → "+tasks.length+" 条");
   });
   el.dReplace.addEventListener("click",function(){
@@ -2432,6 +2565,7 @@
     tasks.forEach(function(t){if(!keep[t.id])dropTask(t.id);});
     tasks=o.tasks; cats=o.cats; if(o.views)views=o.views;
     annivs=o.anniv||[]; droppedAnniv=o.annivDel||{};
+    rest={}; mergeRest(o.rest);
     if(o.siteTitle){siteTitle=String(o.siteTitle); titleAt=o.titleAt||Date.now();}
     if(o.themePref==="light"||o.themePref==="dark"||o.themePref==="auto"){
       themeAt=o.themeAt||Date.now(); applyTheme(o.themePref);
@@ -2535,6 +2669,13 @@
     lsSet(K.filter,Array.from(filter)); render();
   });
 
+  el.btnRest.addEventListener("click",function(){
+    var k=today(), we=isWeekend(), on=!(we?workOn(k):restOn(k));
+    rest[k]={off:!we&&on,work:we&&on,t:Date.now()};
+    lsSet(K.rest,rest); localEditAt=Date.now(); schedulePush(); render();
+    toast(we?(on?"工作日任务出来上班了":"工作日任务收回去了")
+           :(on?"今天的工作日任务收起来了":"工作日任务回来了"));
+  });
   el.btnAdd.addEventListener("click",function(){addTask(el.newTxt.value);el.newTxt.value="";});
   el.newTxt.addEventListener("keydown",function(e){if(e.key==="Enter"){addTask(el.newTxt.value);el.newTxt.value="";}});
 
@@ -2573,6 +2714,7 @@
   salvage=lsGet(K.salvage,[])||[];
   annivs=lsGet(K.anniv,[])||[];
   droppedAnniv=lsGet(K.annivDel,{})||{};
+  mergeRest(lsGet(K.rest,{}));
   activeView=lsGet(K.view,null);
   if(activeView&&!viewOf(activeView))activeView=null;
   showDone=!!lsGet(K.showDone,false);
