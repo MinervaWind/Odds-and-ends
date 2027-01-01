@@ -299,6 +299,15 @@
 
   /* 显示设置里的主题 chip */
   #dispTheme .chip.on{border-color:var(--border2);background:var(--surface2);color:var(--text)}
+  #helpWrap{margin:14px 0;border:1px solid var(--border);border-radius:12px;padding:0 14px}
+  #helpWrap summary{cursor:pointer;padding:12px 0;font-size:14px}
+  #helpWrap .help{font-size:13px;line-height:1.7;padding-bottom:12px}
+  #helpWrap h3{font-size:14px;margin:14px 0 4px}
+  #helpWrap ul{list-style:disc;padding-left:18px;margin:0}
+  #helpWrap li{display:list-item}
+  #helpWrap p{margin:8px 0 0}
+  #helpWrap hr{border:0;border-top:1px solid var(--border);margin:14px 0 0}
+  #helpWrap a{color:inherit}
 </style>
 </head>
 <body>
@@ -349,6 +358,46 @@
   <div id="hlBar" style="display:none;margin:14px 0">
     <button class="btn btn-ghost" id="btnHlClear" style="width:100%">清空高亮</button>
   </div>
+
+  <details id="helpWrap" style="display:none">
+    <summary>使用说明</summary>
+    <div class="help">
+      <h3>一、记一条</h3>
+      <ul>
+      <li>在输入框写点什么，按回车或「＋」。只筛着一个分类时，新待办归到那个分类。</li>
+      <li><b>分类</b>是给待办贴的标签，比如工作、生活。上方的分类条可以多选筛选。</li>
+      <li>点右上的「分类」可以新建、改名、换色、删除。删掉分类不会删待办，它们会挪到别的分类。</li>
+      <li>点待办的文字可以编辑、写备注或删除。</li>
+      </ul>
+      <h3>二、完成它</h3>
+      <ul>
+      <li>点左边的方框打勾。重复待办点 ↺ 撤销。</li>
+      <li><b>截止日期</b>：一次性的事用，临近和逾期会标出来。</li>
+      <li><b>按星期几重复</b>：只在选中的日子出现。</li>
+      <li><b>每周一次 / 每月一次</b>：周期内哪天做都行，做完到下个周期再出现。</li>
+      <li><b>有就做 / 必做</b>：按星期几重复时，必做项漏掉的那天会标实心灰点，有就做留空心。</li>
+      <li><b>记数量</b>：完成时顺手记个数；同一天又做了，点「＋」再记一笔。</li>
+      <li><b>结束日期</b>：重复的事有期限时用，到期会问你归档还是延长。</li>
+      <li><b>今天放假 / 今天上班</b>：工作日点「放假」，当天的工作日任务收起来，不算漏；周末点「上班」，它们照常出现。再点一次撤销。只管周一到周五重复的任务。</li>
+      <li><b>抽一个</b>：不知道先干哪件时，让它替你挑。</li>
+      <li><b>回顾</b>：按日历看每天实际做掉了什么。</li>
+      </ul>
+      <p>暂时不用做的例行，收在列表下面的「现在不用做的例行」里。</p>
+      <h3>三、怎么看</h3>
+      <ul>
+      <li><b>栏目</b>：把几个分类打包成一组，比如「上班」只看工作相关。在「分类 → 栏目…」里管理，只影响显示。</li>
+      <li><b>★ 高亮</b>：点待办上的 ☆，把眼下要紧的单独拎出来。有截止日期的排前面。</li>
+      <li><b>显示设置</b>：改标题名字，切换白天、夜晚、自适应。</li>
+      </ul>
+      <h3>四、待办之外</h3>
+      <ul>
+      <li><b>重要日</b>：生日、正数日、倒数日，生日和正数日可以用农历。勾了「展示在主页」的会出现在「★ 高亮」页。</li>
+      <li><b>备份与导出</b>：没接同步时，数据只在这个浏览器里，清缓存就没了，记得偶尔下载备份。打卡记录也在这里导出。</li>
+      </ul>
+      <hr>
+      <p>想跨设备同步，请看项目的 <a href="https://github.com/MinervaWind/Odds-and-ends#readme" target="_blank" rel="noopener">README</a> 和<a href="https://github.com/MinervaWind/Odds-and-ends" target="_blank" rel="noopener">源仓库</a>。</p>
+    </div>
+  </details>
 
   <div class="note" id="syncNote"></div>
   <div class="note">
@@ -667,13 +716,21 @@
   </div>
 </div></div>
 
+<div class="scrim center" id="scrimNew"><div class="pick">
+  <div style="font-size:15px;line-height:1.8">你好，在你离开的时间里我更新了一版文件，请记得先刷新再使用哦！</div>
+  <div class="pick-act">
+    <button class="btn btn-ghost" id="newLater">等一下</button>
+    <button class="btn btn-primary" id="newReload">刷新</button>
+  </div>
+</div></div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 (function(){
   "use strict";
 
-  var VERSION="1.7.2";
+  var VERSION="1.7.3";
 
   var DEFAULT_CATS=[
     {id:"type_01", name:"学习", color:"#e0674f"},
@@ -717,7 +774,7 @@
 
   var el={};
   ["count","filters","views","newTxt","btnAdd","btnPick","btnMenu","btnTheme","list","empty",
-   "doneWrap","doneList","btnToggleDone","syncNote","toast","todayWrap","todayLabel","todayList","offWrap","offList","btnToggleOff","restBar","btnRest",
+   "doneWrap","doneList","btnToggleDone","syncNote","toast","todayWrap","todayLabel","todayList","offWrap","offList","btnToggleOff","restBar","btnRest","helpWrap","scrimNew","newLater","newReload",
    "scrimEdit","editTxt","editCats","editDue","editRep","repHint","repPresets","dueRow","mustRow","editMust","mustHint","editHasNote","editNote","editDel","editCancel","editSave",
    "editRepKind","repDaysBlock","repPeriodHint",
    "tallyRow","editTally","tallyHint","scrimTally","tallyTitle","tallyNum","tallyCancel","tallySave",
@@ -1725,6 +1782,7 @@
   function renderRest(){
     var we=isWeekend(), on=we?workOn(today()):restOn(today()),
         has=tasks.some(isWorkday);
+    el.helpWrap.style.display=highlightMode?"":"none";
     el.restBar.style.display=(has&&!highlightMode)?"flex":"none";
     el.btnRest.classList.toggle("on",on);
     el.btnRest.style.opacity=(we&&!on)?".55":"";
@@ -2668,6 +2726,29 @@
     else filter.add(f);
     lsSet(K.filter,Array.from(filter)); render();
   });
+
+  /* ---------- 发现新版就提醒一次 ---------- */
+  var NOTIFIED="todo.notified.v1", latest="", checkedAt=0;
+  function newer(a,b){
+    var x=a.split("."),y=b.split(".");
+    for(var i=0;i<3;i++){var d=(+x[i]||0)-(+y[i]||0); if(d)return d>0;}
+    return false;
+  }
+  async function checkNewVersion(){
+    if(!/^https?:$/.test(location.protocol)||Date.now()-checkedAt<300000)return;
+    checkedAt=Date.now();
+    try{
+      var r=await fetch(location.pathname+"?check="+Date.now(),{cache:"no-store"});
+      if(!r.ok)return;
+      var m=(await r.text()).match(/var VERSION="([0-9.]+)"/);
+      if(!m||!newer(m[1],VERSION)||lsGet(NOTIFIED,"")===m[1]||sheets>0)return;
+      latest=m[1]; lsSet(NOTIFIED,latest); sheetOpen(el.scrimNew);
+    }catch(e){}
+  }
+  el.newLater.addEventListener("click",function(){sheetShut(el.scrimNew);});
+  el.newReload.addEventListener("click",function(){location.replace(location.pathname+"?v="+latest);});
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)checkNewVersion();});
+  setTimeout(checkNewVersion,1500);
 
   el.btnRest.addEventListener("click",function(){
     var k=today(), we=isWeekend(), on=!(we?workOn(k):restOn(k));
